@@ -83,6 +83,11 @@ impl From<sshh_protocols::Error> for Failure {
                 message: e.to_string(),
                 ..Default::default()
             },
+            E::Io(_) | E::Ssh(_) | E::Timeout(_) => Self {
+                kind: "network",
+                message: e.to_string(),
+                ..Default::default()
+            },
             E::Cancelled => Self {
                 kind: "cancelled",
                 message: e.to_string(),
@@ -147,6 +152,12 @@ impl State {
     pub fn select(&self, text: &str) {
         // Without it, selecting just does not offer a paste.
         let _ = guard(&self.clipboard).0.set_primary(text);
+    }
+
+    /// The text of the clipboard, for "Paste" in the menu of a terminal.
+    pub fn clipboard_text(&self) -> Option<String> {
+        use sshh_core::clipboard::Clipboard;
+        guard(&self.clipboard).0.get().ok()
     }
 
     pub fn selection(&self) -> Option<String> {
@@ -248,6 +259,71 @@ pub fn change_master(state: Managed<'_, State>, old: String, new: String) -> Rep
     Ok(state
         .db()
         .change_master_password(&Secret::new(old), &Secret::new(new))?)
+}
+
+#[derive(serde::Serialize)]
+pub struct Newer {
+    version: String,
+    /// Whether the application can install it itself.
+    installs: bool,
+}
+
+/// The later version published, if any.
+#[tauri::command(async)]
+pub fn newer_version() -> Option<Newer> {
+    use sshh_protocols::update;
+    // Offline, or GitHub unreachable: there is simply nothing to announce.
+    let version = update::newer(env!("CARGO_PKG_VERSION")).ok().flatten()?;
+    Some(Newer {
+        version,
+        installs: update::way() != update::Way::ByHand,
+    })
+}
+
+/// Only after the user said yes. Closes the application when an installer takes over.
+#[tauri::command(async)]
+pub fn install_update(app: tauri::AppHandle) -> Result<(), String> {
+    use sshh_protocols::update;
+    let installed = update::install(env!("CARGO_PKG_VERSION")).map_err(|e| e.to_string())?;
+    if installed.is_some() && update::way() == update::Way::Installer {
+        app.exit(0);
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn open_download_page() -> Result<(), String> {
+    sshh_protocols::update::open_download_page().map_err(|e| e.to_string())
+}
+
+#[derive(serde::Serialize)]
+pub struct News {
+    id: String,
+    added: String,
+    product: String,
+    title: String,
+    summary: String,
+}
+
+/// The vulnerabilities last added to the catalogue of those used in attacks.
+#[tauri::command(async)]
+pub fn security_news() -> Result<Vec<News>, String> {
+    let found = sshh_protocols::news::latest(8).map_err(|e| e.to_string())?;
+    Ok(found
+        .into_iter()
+        .map(|v| News {
+            id: v.id,
+            added: v.added,
+            product: v.product,
+            title: v.title,
+            summary: v.summary,
+        })
+        .collect())
+}
+
+#[tauri::command(async)]
+pub fn open_cve(id: String) -> Result<(), String> {
+    sshh_protocols::news::open(&id).map_err(|e| e.to_string())
 }
 
 /// Closes the application after the user confirmed to drop the open sessions.
@@ -744,6 +820,12 @@ pub fn copy_password(state: Managed<'_, State>, session_id: Id) -> Reply<u64> {
 #[tauri::command(async)]
 pub fn select_text(state: Managed<'_, State>, text: String) {
     state.select(&text);
+}
+
+/// Only when the user chooses "Paste".
+#[tauri::command(async)]
+pub fn clipboard_text(state: Managed<'_, State>) -> Option<String> {
+    state.clipboard_text()
 }
 
 /// For a middle click in a terminal.

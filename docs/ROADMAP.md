@@ -30,7 +30,7 @@ Ultimo aggiornamento: 2026-12-24
 | 23 | Verifica porte e ping da questo PC o da un host SSH (solo GUI) | Provata con OpenSSH in Docker; **da provare su rete vera** |
 | 24 | Comandi salvati su un host o su tutta una cartella, con esito per host (solo GUI) | Provati con OpenSSH in Docker; **da provare sui server veri** |
 | 25 | «Available»: pallino di stato accanto agli host (solo GUI) | Provato in locale; **da provare su rete vera** |
-| 26 | `--update` per GUI e TUI (Debian e derivate) | Download e controllo provati sul server vero; **installazione con `sudo` non provata** |
+| 26 | `--update` per GUI e TUI (Debian e derivate) e controllo all'avvio della GUI, con installazione (Windows, `.deb`) | `--update`: download e controllo provati sul server vero. Avviso all'avvio, download e SHA256 provati con la release vera. **Installazione vera non provata** su nessun sistema (su Linux con un `pkexec` fittizio, Windows mai eseguito) |
 | 27 | Profili VPN e avvio automatico aprendo un host (solo GUI) | Provato con un client finto; **mai provato con una VPN vera** |
 | 28 | Pagina iniziale a due colonne con i dettagli dell'host (solo GUI) | Provata a schermo; password collegate a KeePass mostrate ma non copiabili da qui |
 
@@ -73,6 +73,16 @@ Ultimo aggiornamento: 2026-12-24
 - Import RDM con voci di credenziali condivise (provato solo su file costruiti nei test).
 - Trasferimento file: "Carica cartella" e "Interrompi" dai pulsanti della GUI, file molto grandi,
   server diversi da OpenSSH.
+- Pagine web attraverso un host SSH (solo Linux): provate con OpenSSH in Docker e una pagina
+  in ascolto solo sul server; **mai con un router vero**, con HTTPS o su Windows.
+- Riconnessione automatica: provata uccidendo la connessione e spegnendo il server di prova,
+  **mai con una rete vera**. Cruscotto degli host: provato **solo con Alpine**, un host; mai con
+  Debian, Ubuntu o Fedora.
+- Notizie sulle vulnerabilità nella pagina iniziale: provate col catalogo CISA vero; mai senza
+  rete né su Windows.
+- Menu riorganizzati, menu del terminale e Settings: provati a schermo i menu Host e Session,
+  quello di un host, copia/incolla dal terminale e Settings; **non** i menu File, View, Tools e di
+  cartella, né la selezione di più sessioni.
 - Sessioni web: provate su Xvfb con pagine locali (certificato autofirmato), **mai con router o
   NAS veri**, né su Windows e macOS (dove un certificato non valido non si può accettare
   dall'app). Con la tastiera nella pagina le scorciatoie non funzionano. Manca l'accesso

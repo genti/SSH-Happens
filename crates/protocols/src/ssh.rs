@@ -191,7 +191,7 @@ pub(crate) async fn open_chain(
                         TcpStream::connect((hop.host.as_str(), hop.port)),
                     )
                     .await
-                    .map_err(|_| Error::Other(format!("timeout connecting to {}", hop.host)))??;
+                    .map_err(|_| Error::Timeout(hop.host.clone()))??;
                     let _ = socket.set_nodelay(true);
                     client::connect_stream(config(), socket, handler).await
                 }
@@ -431,6 +431,8 @@ async fn connect(plan: Plan, context: Context) -> Result<Connection> {
     });
     tokio::spawn(async move {
         let mut status = None;
+        // The reader ending without the server closing the channel.
+        let mut dropped = false;
         loop {
             let message = tokio::select! {
                 message = reader.wait() => message,
@@ -444,7 +446,11 @@ async fn connect(plan: Plan, context: Context) -> Result<Connection> {
                     status = Some(exit_status);
                     Ok(())
                 }
-                Some(ChannelMsg::Close) | None => break,
+                Some(ChannelMsg::Close) => break,
+                None => {
+                    dropped = true;
+                    break;
+                }
                 _ => Ok(()),
             };
             if delivered.is_err() {
@@ -452,6 +458,10 @@ async fn connect(plan: Plan, context: Context) -> Result<Connection> {
             }
         }
         input.abort();
+        // Asked before we close it ourselves.
+        if status.is_none() && (dropped || chain.target().is_closed()) {
+            let _ = events.send(Event::Lost).await;
+        }
         forwards.shutdown().await;
         chain.close().await;
         let _ = events.send(Event::Closed(status)).await;

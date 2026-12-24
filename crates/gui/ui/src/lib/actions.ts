@@ -6,9 +6,21 @@ import { type DatabaseInfo, call, failure, type AuthMethod, type Entry, type Fol
 } from "./api";
 import { outcomeText } from "./labels";
 import { folderPaths } from "./rows";
-import { app, ask, confirm, DESKTOP_INSIDE, form, message, notify, openQuick, refresh, run, type Field,
+import {
+  app,
+  ask,
+  confirm,
+  DESKTOP_INSIDE,
+  form,
+  message,
+  notify,
+  openQuick,
+  refresh,
+  run,
+  type Field,
   type Values,
   unlocking,
+  prefer,
 } from "./store.svelte";
 
 const AUTHS = [
@@ -125,6 +137,16 @@ export function sessionForm(session: Session | null, folderId: Id | null = null)
         ],
       },
       {
+        key: "jump_id",
+        label: "Open through (SSH session)",
+        type: "select",
+        visible: (v) => v.protocol === "web",
+        options: [
+          { value: "", label: "(this computer)" },
+          ...jumps.map((s) => ({ value: String(s.id), label: s.name })),
+        ],
+      },
+      {
         key: "forwards",
         label: "Forward (L: R: D:)",
         type: "text",
@@ -160,7 +182,7 @@ export function sessionForm(session: Session | null, folderId: Id | null = null)
         credentials: str(v.credentials) as Session["credentials"],
         profile_id: idOrNull(v.profile_id),
         identity: identityInput(v),
-        jump_id: v.protocol === "web" ? null : idOrNull(v.jump_id),
+        jump_id: idOrNull(v.jump_id),
         forwards: v.protocol === "web" ? "" : str(v.forwards),
         tags: str(v.tags).split(";").map((t) => t.trim()).filter(Boolean),
         notes: str(v.notes),
@@ -479,13 +501,33 @@ export function changeMaster() {
 export async function settingsForm() {
   const s = await call<Settings>("get_settings");
   form({
-    title: "Settings (0: never)",
+    title: "Settings",
     ok: "Save",
     fields: [
-      { key: "lock", label: "Lock after (seconds)", type: "number" },
-      { key: "clipboard", label: "Clear clipboard after (s)", type: "number" },
+      {
+        key: "theme",
+        label: "Theme",
+        type: "select",
+        options: [
+          { value: "system", label: "System" },
+          { value: "light", label: "Light" },
+          { value: "dark", label: "Dark" },
+        ],
+      },
+      { key: "reconnect", label: "Reconnect lost shells", type: "checkbox" },
+      { key: "updates", label: "Look for updates at startup", type: "checkbox" },
+      { key: "news", label: "Security news on the home page", type: "checkbox" },
+      { key: "lock", label: "Lock after (seconds, 0: never)", type: "number" },
+      { key: "clipboard", label: "Clear clipboard after (s, 0: never)", type: "number" },
     ],
-    values: { lock: String(s.auto_lock_secs), clipboard: String(s.clipboard_clear_secs) },
+    values: {
+      theme: app.theme,
+      reconnect: app.autoReconnect,
+      updates: app.checkUpdates,
+      news: app.news,
+      lock: String(s.auto_lock_secs),
+      clipboard: String(s.clipboard_clear_secs),
+    },
     submit: async (v) => {
       // An empty field must not silently mean "never".
       if (![v.lock, v.clipboard].every((n) => /^\s*\d+\s*$/.test(str(n))))
@@ -496,6 +538,7 @@ export async function settingsForm() {
           clipboard_clear_secs: Number(v.clipboard),
         },
       });
+      prefer({ theme: str(v.theme), autoReconnect: !!v.reconnect, checkUpdates: !!v.updates, news: !!v.news });
     },
   });
 }

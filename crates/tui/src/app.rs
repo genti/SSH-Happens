@@ -490,6 +490,7 @@ impl App {
             loop {
                 match connection.events.try_recv() {
                     Ok(Event::Notice(n)) => notices.push(format!("{name}: {n}")),
+                    Ok(Event::Lost) => notices.push(format!("{name}: connection lost")),
                     Ok(Event::Closed(code)) => {
                         notices.push(match code {
                             Some(0) | None => format!("{name}: session closed"),

@@ -10,6 +10,7 @@ export const shortcuts: [string, string][] = [
   ["Ctrl+Shift+N", "new session"],
   ["Ctrl+Shift+K", "quick connection (not saved)"],
   ["Ctrl+Shift+F", "search"],
+  ["Ctrl+Shift+S", "search in the terminal (Enter older, Shift+Enter newer, Esc closes)"],
   ["Ctrl+Shift+T", "duplicate the connection"],
   ["Ctrl+Shift+D / E", "split right / down"],
   ["Ctrl+Shift+A", "all shells in a grid"],
@@ -20,6 +21,7 @@ export const shortcuts: [string, string][] = [
   ["Ctrl+Shift+G", "broadcast groups"],
   ["Ctrl+Shift+B", "show or hide the list"],
   ["Ctrl+Shift+L", "lock the vault"],
+  ["Ctrl+,", "settings"],
   ["Ctrl+Tab", "next tab"],
   ["Ctrl + / - / 0", "terminal text"],
   ["F2 / Ctrl+D / Del", "in the list: edit, duplicate, delete"],
@@ -31,10 +33,13 @@ export const topics: Topic[] = [
     lines: [
       "“+ Session” and the folder button create entries; double-click or Enter connects.",
       "With no tab open, clicking a session shows its address, user and password: “Copy” puts them on the clipboard, the password without showing it.",
-      "Right-click shows an entry's actions; drag entries to move them.",
+      "Right-click shows an entry's actions (also in the Host menu); drag entries to move them.",
+      "Right-click in a terminal for copy, paste, search, split and file transfer. Preferences are in Tools › Settings… (Ctrl+,).",
+      "With no tab open and no host picked, the home page lists the vulnerabilities last added to the CISA catalogue of those used in attacks; a click opens the CVE. Settings turns it off.",
       "To update the app, from a terminal: “ssh-happens --update” (or “sshh --update”), then open it again.",
       "The master password protects the saved passwords and cannot be recovered.",
       "Profiles (Profiles, at the top) hold a user and a password or key: assigned to a folder, they apply to what it contains.",
+      "At startup the application looks on GitHub for a newer version: the button beside the version number downloads and installs it (Windows and the .deb), or opens the download page. Settings turns this off.",
     ],
   },
   {
@@ -66,7 +71,8 @@ export const topics: Topic[] = [
     lines: [
       "Ctrl+click or Shift+click in the list, then right-click › “Edit N sessions…”.",
       "Dragging one of the selected entries moves all of them to the destination folder.",
-      "On a folder: “Edit all its sessions…”. Only what you fill in changes.",
+      "On a folder: “All hosts” › “Edit all…”. Only what you fill in changes.",
+      "“All hosts” › “Health table” in the menu of a folder shows system, uptime, load, memory, disk and pending updates of its Linux servers. It only reads, and needs passwords or keys already saved.",
     ],
   },
   {
@@ -84,6 +90,7 @@ export const topics: Topic[] = [
       "Logging out (exit, Ctrl+D, signing out of a desktop) closes the pane.",
       "Closing a tab or pane while still logged in asks first, then ends the connection. A remote Windows session stays on the server, as when any client disconnects.",
       "If the connection is lost, or could not be opened, the pane stays with the reason: press Enter to try again.",
+      "If the connection is lost, the shell reconnects by itself (Enter: now, Esc: stop). It is a new shell: what was running in the old one is not resumed. Settings turns this off.",
     ],
   },
   {
@@ -94,13 +101,14 @@ export const topics: Topic[] = [
       "There is no automatic login: the two buttons on the pane copy the saved user name and password, to paste in the page (Ctrl+V or right-click).",
       "Cookies and logins are forgotten when the pane closes. The page cannot reach the application.",
       "While a menu or dialog is open the page is hidden. With the keyboard inside the page, the application's shortcuts do not work.",
+      "“Open through” loads the page as an SSH session sees it, for a router or panel of a far network (Linux). Only the server of that address is reached that way: a page that takes files from elsewhere shows without them. While the pane is open, other programs on this computer can reach that server too.",
     ],
   },
   {
     title: "Port check and ping",
     lines: [
-      "Right-click a session › “Telnet” › “From localhost” or “From this host”, or Tools › Port check and ping…",
-      "“Available”, on a folder, turns the dot next to the hosts it directly contains (not those in subfolders) green or red, grey until checked: ping and session port, from this PC or from its jump host. It updates only when you run it again.",
+      "Right-click a session › “Check ports” › “From this computer” or “From this host”, or Tools › Port check and ping…",
+      "“All hosts” › “Check reachability”, on a folder, turns the dot next to its hosts green or red, grey until checked: ping and session port, from this PC or from its jump host. It updates only when you run it again.",
       "The check starts from this PC or from an SSH host, with its saved credentials: no shell is opened, but the server logs the login.",
       "From a server, “closed or unreachable” also covers an unknown name or no route. TCP only; ping needs a Linux or Unix host.",
     ],

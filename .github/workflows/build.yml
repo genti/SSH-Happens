@@ -2,7 +2,8 @@ name: build
 
 on:
   push:
-    branches: [develop, main]
+    # Not develop: it is sent together with the tag of a release, which would build twice.
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:

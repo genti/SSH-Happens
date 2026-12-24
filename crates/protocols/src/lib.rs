@@ -7,12 +7,15 @@ pub mod desktop;
 pub mod exec;
 pub mod files;
 mod forward;
+pub mod health;
 pub mod local;
+pub mod news;
 mod patience;
 mod plan;
 pub mod rdp;
 pub mod ssh;
 pub mod sync;
+mod tunnel;
 pub mod update;
 
 use std::{
@@ -25,6 +28,7 @@ use sshh_core::{Database, Id, Protocol, Secret};
 use tokio::sync::mpsc;
 
 pub use plan::{Auth, Hop, Plan, review};
+pub use tunnel::Tunnel;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type SharedDb = Arc<Mutex<Database>>;
@@ -82,6 +86,9 @@ pub enum Command {
 pub enum Event {
     Output(Vec<u8>),
     Notice(String),
+    /// The connection broke: nobody on the other side ended the session. [`Event::Closed`]
+    /// follows.
+    Lost,
     /// Exit status, if the other side reported one.
     Closed(Option<u32>),
 }

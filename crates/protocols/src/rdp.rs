@@ -264,6 +264,7 @@ pub(crate) async fn reach(mut plan: Plan, context: &Context) -> Result<Reached> 
             listener,
             jumps.target().clone(),
             Some((target.host.clone(), target.port)),
+            None,
         ));
         (host, port) = (local.ip().to_string(), local.port());
         tunnel.chain = Some(jumps);

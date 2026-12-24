@@ -172,6 +172,7 @@ export type SyncOutcome = "uptodate" | "sent" | "received" | "conflict";
 
 export type Output =
   | { type: "notice"; text: string }
+  | { type: "lost" }
   | { type: "closed"; code: number | null };
 
 export function failure(error: unknown): Failure {
@@ -204,4 +205,12 @@ export interface CommandOutput {
   text: string;
   truncated: boolean;
   timed_out: boolean;
+}
+
+export interface News {
+  id: string;
+  added: string;
+  product: string;
+  title: string;
+  summary: string;
 }

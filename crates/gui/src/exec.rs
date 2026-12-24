@@ -104,6 +104,19 @@ pub async fn run_command(
     })
 }
 
+/// The fixed script of the health table: the web view chooses the host, not what runs.
+#[tauri::command]
+pub async fn host_health(state: Managed<'_, State>, session_id: Id) -> Reply<Output> {
+    state.db().touch();
+    let out = unattended(&state, session_id, sshh_protocols::health::SCRIPT).await?;
+    Ok(Output {
+        status: out.status,
+        text: out.text,
+        truncated: out.truncated,
+        timed_out: out.timed_out,
+    })
+}
+
 /// One host of many: nothing is asked, because questions from several hosts at once could not
 /// be told apart. An unknown server identity is refused, never accepted.
 async fn unattended(state: &State, session_id: Id, command: &str) -> Reply<exec::Output> {

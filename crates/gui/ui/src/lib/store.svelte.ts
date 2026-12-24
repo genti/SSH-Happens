@@ -1,3 +1,4 @@
+import type { News } from "./api";
 // Shared state of the window.
 import { closeQuestion } from "./closing";
 import { call, failure, type Id, type Session, type Tree, type Quick, type SavedCommand, type SyncRoot } from "./api";
@@ -40,6 +41,7 @@ export type Dialog =
   | { kind: "commands" }
   | { kind: "run"; sessionId: Id; title: string; command: SavedCommand }
   | { kind: "batch"; title: string; hosts: Target[]; command: SavedCommand }
+  | { kind: "health"; title: string; hosts: Target[] }
   | { kind: "vpn"; vpn: Vpn | null };
 
 /** A VPN client started from here. */
@@ -111,6 +113,14 @@ export const app = $state({
   fontSize: stored("font-size", 14),
   sidebar: stored("sidebar-width", 300),
   sidebarHidden: false,
+  /** A shell whose connection breaks is opened again by itself. */
+  autoReconnect: localStorage.getItem("auto-reconnect") !== "off",
+  theme: localStorage.getItem("theme") ?? "system",
+  checkUpdates: localStorage.getItem("check-updates") !== "off",
+  /** Vulnerabilities on the home page; `list` is asked for once in each run. */
+  news: localStorage.getItem("security-news") !== "off",
+  newsList: null as News[] | null,
+  newsError: "",
 });
 
 let nextKey = 1;
@@ -174,6 +184,7 @@ export async function runOnAll(title: string, hosts: Target[], command: SavedCom
   const question = `“${command.command}” on ${hosts.length} hosts:\n${names.join(", ")}`;
   if (await confirm("Run on all?", question, "Run on all")) app.dialogs.push({ kind: "batch", title, hosts, command });
 }
+export const showHealth = (title: string, hosts: Target[]) => app.dialogs.push({ kind: "health", title, hosts });
 /** The result holds for the address it was asked of: a changed session loses its dot. */
 export function availabilityOf(session: Session): Availability | undefined {
   const found = app.availability[session.id];
@@ -650,4 +661,27 @@ export function settleVpn(run: VpnRun, ok: boolean) {
 export function endVpn(run: VpnRun) {
   settleVpn(run, false);
   app.vpnRuns = app.vpnRuns.filter((r) => r.key !== run.key);
+}
+
+/** The choices kept by the web view, from Settings. */
+export function prefer(choice: { theme: string; autoReconnect: boolean; checkUpdates: boolean; news: boolean }) {
+  Object.assign(app, choice);
+  localStorage.setItem("theme", choice.theme);
+  localStorage.setItem("auto-reconnect", choice.autoReconnect ? "on" : "off");
+  localStorage.setItem("check-updates", choice.checkUpdates ? "on" : "off");
+  localStorage.setItem("security-news", choice.news ? "on" : "off");
+}
+
+let askingNews = false;
+
+export async function loadNews(again = false) {
+  if (askingNews || (app.newsList && !again)) return;
+  askingNews = true;
+  app.newsError = "";
+  try {
+    app.newsList = await call<News[]>("security_news");
+  } catch (e) {
+    app.newsError = failure(e).message;
+  }
+  askingNews = false;
 }

@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(State::new(Arc::new(Mutex::new(db)), unavailable))
-        .manage(web::Pending::default())
+        .manage(web::Pages::default())
         .setup(|app| {
             let handle = app.handle().clone();
             // Auto-lock and clipboard cleaning must not depend on the web view.
@@ -77,6 +77,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             commands::quit,
+            commands::newer_version,
+            commands::install_update,
+            commands::open_download_page,
+            commands::security_news,
+            commands::open_cve,
             check::check_run,
             check::available,
             vpn::vpns,
@@ -92,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             exec::save_command,
             exec::delete_command,
             exec::run_command,
+            exec::host_health,
             sync::sync_roots,
             sync::sync_save,
             sync::sync_stop,
@@ -142,6 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::copy_text,
             commands::select_text,
             commands::selected_text,
+            commands::clipboard_text,
             commands::import_csv,
             commands::import_ssh_config,
             commands::export_csv,

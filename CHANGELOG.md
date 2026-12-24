@@ -6,6 +6,21 @@ of a version is also the text of its GitHub release.
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-25
+
+### Changed
+- Menus reorganised: Host acts on what is selected in the list, Session on the open pane (Broadcast is inside it); shorter right-click menus with the rare entries under Advanced; “Telnet” is now “Check ports” and “Available” is “Check reachability”.
+- One Settings window (Ctrl+,) for theme, reconnection, update check, auto-lock and clipboard.
+
+### Added
+- The home page lists the latest vulnerabilities used in attacks (CISA catalogue), each opening its page in the browser. The list is downloaded and read locally; Settings turns it off.
+- Right-click in a terminal: copy, paste, search, file transfer, split, reconnect, close.
+- A web session can be opened through an SSH session (“Open through”): the router or panel of a far network, without a VPN or tunnels set up by hand (Linux only for now). Versions up to 0.18.0 sharing the same database ignore the choice and load the address from the computer they run on.
+- A shell whose connection is lost reconnects by itself, waiting longer each time, for about five minutes; Esc stops it, and Settings turns it off. It does not retry a refused password.
+- Health of a folder of hosts (Linux servers): system, uptime, load, memory, disk and pending updates in one table, from “All hosts” in the menu of the folder.
+- Search in a terminal, through its whole scrollback: Ctrl+Shift+S or the lens on the pane.
+- At startup the application looks on GitHub for a newer version and offers it beside the version number. On Windows, and on Linux when installed from the `.deb`, it downloads it, checks its SHA256 and installs it after a yes; elsewhere it opens the download page. Settings turns the look off.
+
 ## 0.18.0 - 2026-12-24
 
 ### Added

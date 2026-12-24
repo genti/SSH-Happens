@@ -83,7 +83,7 @@ test prima di correggerlo. A fine fase: riporta, poi fermati e aspetta conferma.
 ## Git
 
 - Si lavora su `develop`: commit e push su `origin` sono autorizzati. Verso GitHub si invia **solo
-  quando lo chiede il proprietario**: lì la CI gira a ogni push. Anche pacchetti e build
+  quando lo chiede il proprietario**: lì la CI gira su tag, `main` e pull request (non sul solo `develop`). Anche pacchetti e build
   dell'app si compilano in locale solo su richiesta.
 - Se il proprietario chiede un branch dedicato per una funzione, si lavora e si fa push lì finché non l'ha provata.
 - Mai push su `main`, mai force push, mai segreti nel repo.

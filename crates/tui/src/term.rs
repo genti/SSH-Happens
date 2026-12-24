@@ -165,6 +165,7 @@ async fn attach(
         let written = match event {
             Event::Output(data) => out.write_all(&data),
             Event::Notice(n) => write!(out, "\r\n[sshh] {}\r\n", clean(&n)),
+            Event::Lost => write!(out, "\r\n[sshh] connection lost\r\n"),
             Event::Closed(code) => {
                 status = code;
                 break;

@@ -100,6 +100,7 @@ impl Ui for WebUi {
 #[serde(tag = "type", rename_all = "lowercase")]
 enum Message {
     Notice { text: String },
+    Lost,
     Closed { code: Option<u32> },
 }
 
@@ -146,6 +147,7 @@ async fn pump(
                 output.send(InvokeResponseBody::Raw(bytes)).is_ok()
             }
             Event::Notice(text) => send(&output, &Message::Notice { text }),
+            Event::Lost => send(&output, &Message::Lost),
             Event::Closed(code) => send(&output, &Message::Closed { code }),
         };
         if !delivered {
@@ -194,6 +196,18 @@ pub(crate) async fn opening<T, F: Future<Output = sshh_protocols::Result<T>>>(
             Plan::prepare(&state.db(), session_id, &keepass)?
         }
     };
+    asking(app, state, plan, attempt, (cols, rows), open).await
+}
+
+/// [`opening`] with the plan already made.
+pub(crate) async fn asking<T, F: Future<Output = sshh_protocols::Result<T>>>(
+    app: &AppHandle,
+    state: &State,
+    plan: Plan,
+    attempt: u64,
+    (cols, rows): (u16, u16),
+    open: impl FnOnce(Plan, Context) -> F,
+) -> Reply<(u64, T)> {
     let id = state.connections.next.fetch_add(1, Ordering::Relaxed) + 1;
     let ui = Arc::new(WebUi {
         app: app.clone(),
@@ -278,6 +292,14 @@ pub(crate) fn adopt(
     let id = state.connections.next.fetch_add(1, Ordering::Relaxed) + 1;
     keep(state, id, connection, output);
     id
+}
+
+/// The unlocked KeePass files, for a plan.
+pub(crate) fn keepass_plan<T>(
+    state: &State,
+    plan: impl FnOnce(&[sshh_core::KeePassFile]) -> T,
+) -> T {
+    plan(&guard(&state.keepass))
 }
 
 /// Gives up a connection that is still being opened.

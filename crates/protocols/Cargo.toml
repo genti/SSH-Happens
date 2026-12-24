@@ -15,6 +15,7 @@ portable-pty = "0.9.0"
 sshh-core = { path = "../core" }
 russh = "0.66.2"
 russh-sftp = "4.0"
+serde_json = "1.0.157"
 sha2 = "0.11.3"
 tempfile = "3"
 thiserror = "2.0.21"

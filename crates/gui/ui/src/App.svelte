@@ -9,6 +9,7 @@
   import VpnRun from "./VpnRun.svelte";
   import CommandsDialog from "./CommandsDialog.svelte";
   import RunDialog from "./RunDialog.svelte";
+  import HealthDialog from "./HealthDialog.svelte";
   import FilesDialog from "./FilesDialog.svelte";
   import FormDialog from "./FormDialog.svelte";
   import Generator from "./Generator.svelte";
@@ -34,7 +35,7 @@
   import {
     activePane, activeTab, addGroup, app, arrange, askClose, closeDialog, closeTab, confirm, cycleTab,
     duplicate, duplicateTab, focusNext, form, gather, message, sessionOf, movePane, onLocked, manageCommands, openCheck, openFiles, runCommand, runOnAll, checkAvailable, startVpn, openDesktop, openExternal, openSession, DESKTOP_INSIDE, refresh,
-    run, liveColor, receiving, showBroadcast, split, startBroadcast, toggleBroadcast, toggleReceiver, tabTitle, toggleMember, zoom, zoomFont, type TabData,
+    run, liveColor, receiving, showBroadcast, split, startBroadcast, toggleBroadcast, toggleReceiver, showHealth, tabTitle, toggleMember, zoom, zoomFont, type TabData,
   } from "./lib/store.svelte";
 
   let view = $state<"sessions" | "profiles">("sessions");
@@ -55,12 +56,40 @@
 
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   let systemDark = $state(media.matches);
-  let theme = $state(localStorage.getItem("theme") ?? "system");
-  const dark = $derived(theme === "dark" || (theme === "system" && systemDark));
+  const dark = $derived(app.theme === "dark" || (app.theme === "system" && systemDark));
   $effect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    localStorage.setItem("theme", theme);
+    localStorage.setItem("theme", app.theme);
   });
+
+  let update = $state<{ version: string; installs: boolean } | null>(null);
+  let installing = $state(false);
+
+  async function lookForUpdate(asked: boolean) {
+    update = (await call<typeof update>("newer_version")) ?? null;
+    // At startup the button says enough; asked for, the answer is put in words.
+    if (asked) app.status = update ? `Version ${update.version} is available` : "No newer version found";
+  }
+  async function getUpdate() {
+    if (!update || installing) return;
+    const { version, installs } = update;
+    try {
+      if (!installs) return await call("open_download_page");
+      const open = app.tabs.some((t) => t.panes.some((p) => p.status === "open"));
+      const warning = open ? " Open sessions may be closed." : "";
+      const text = `Download version ${version} from GitHub and install it?${warning}`;
+      if (!(await confirm("Update SSH Happens", text, "Install"))) return;
+      installing = true;
+      app.status = `Downloading version ${version}…`;
+      await call("install_update");
+      update = null;
+      app.status = `${version} installed: reopen`;
+    } catch (error) {
+      app.status = String(error);
+    } finally {
+      installing = false;
+    }
+  }
 
   const rows = $derived(
     query.trim()
@@ -119,24 +148,27 @@
     return app.tree.sessions.filter((s) => s.folder_id !== null && inside.includes(s.folder_id)).map((s) => s.id);
   }
 
-  /** "Run command" for many sessions at once; only SSH ones can take part. */
-  function runOnMany(title: string, ids: Id[]): MenuItem {
-    const hosts = app.tree.sessions
+  const sshAmong = (ids: Id[]) =>
+    app.tree.sessions
       .filter((s) => ids.includes(s.id) && s.protocol === "ssh")
       .map((s) => ({ id: s.id, name: s.name, host: s.host }));
-    return {
-      label: `Run command on all hosts (${hosts.length})`,
-      disabled: !hosts.length,
-      items: [
-        ...app.commands.map((c) => ({ label: c.name, run: () => runOnAll(title, hosts, c) })),
-        ...(app.commands.length ? ["separator" as const] : []),
-        { label: "Saved commands…", run: manageCommands },
-      ],
-    };
+
+  const savedCommands = (run: (command: (typeof app.commands)[number]) => unknown): MenuItem[] => [
+    ...app.commands.map((c) => ({ label: c.name, run: () => run(c) })),
+    ...(app.commands.length ? ["separator" as const] : []),
+    { label: "Saved commands…", run: manageCommands },
+  ];
+
+  /** What can be done to many hosts at once; commands and health only reach SSH ones. */
+  function onMany(title: string, ids: Id[]): MenuItem[] {
+    const hosts = sshAmong(ids);
+    return [
+      { label: "Check reachability", disabled: !ids.length, run: () => available(ids) },
+      { label: "Health table", disabled: !hosts.length, run: () => showHealth(title, hosts) },
+      { label: "Run command", disabled: !hosts.length, items: savedCommands((c) => runOnAll(title, hosts, c)) },
+    ];
   }
 
-  /** The sessions directly in a folder, not those of the folders inside it. */
-  const sessionsIn = (folder: Id) => app.tree.sessions.filter((s) => s.folder_id === folder).map((s) => s.id);
 
   /** Dots next to the names, opening the folders so that they are seen. */
   function available(ids: Id[]) {
@@ -176,9 +208,9 @@
   function rowMenu(row: Row): MenuItem[] {
     if (marked.length > 1 && row.kind === "session" && marked.includes(row.session.id))
       return [
+        ...onMany(`${marked.length} selected sessions`, marked),
+        "separator",
         { label: `Edit ${marked.length} sessions…`, run: () => editMany(marked) },
-        runOnMany(`${marked.length} selected sessions`, marked),
-        { label: "Available", run: () => available(marked) },
         {
           label: "Move…",
           run: () =>
@@ -188,13 +220,12 @@
         },
         { label: "Deselect", keys: "Esc", run: () => (picked = []) },
       ];
-    const edit: MenuItem[] = [
-      { label: "Edit…", keys: "F2", run: () => rowAction("edit", row) },
-      { label: "Duplicate entry", keys: "Ctrl+D", run: () => rowAction("duplicate", row) },
-      { label: "Delete…", keys: "Del", run: () => rowAction("delete", row) },
-    ];
+    const edit: MenuItem = { label: "Edit…", keys: "F2", run: () => rowAction("edit", row) };
+    const duplicateEntry: MenuItem = { label: "Duplicate", keys: "Ctrl+D", run: () => rowAction("duplicate", row) };
+    const remove: MenuItem = { label: "Delete…", keys: "Del", run: () => rowAction("delete", row) };
     if (row.kind === "folder") {
       const id = row.folder.id;
+      const under = sessionsUnder(id);
       const shared: MenuItem[] =
         row.folder.parent_id === null
           ? [
@@ -209,35 +240,41 @@
             ]
           : [];
       return [
-        ...shared,
+        { label: "New session…", run: () => actions.sessionForm(null, id) },
+        { label: "New folder…", run: () => actions.folderForm(null, id) },
+        "separator",
         {
-          label: "New here",
+          label: `All hosts (${under.length})`,
+          disabled: !under.length,
           items: [
-            { label: "Session…", run: () => actions.sessionForm(null, id) },
-            { label: "Folder…", run: () => actions.folderForm(null, id) },
-          ],
-        },
-        { label: "Available", disabled: !sessionsIn(id).length, run: () => available(sessionsIn(id)) },
-        runOnMany(`“${row.folder.name}”`, sessionsUnder(id)),
-        vpnMenu({ folderId: id }, app.vpns.folders[id], row.folder.parent_id !== null),
-        { label: "Move…", run: () => actions.moveForm((to) => call("move_folder", { id, parentId: to })) },
-        {
-          label: "Edit all its sessions…",
-          disabled: !sessionsUnder(id).length,
-          run: () => editMany(sessionsUnder(id)),
-        },
-        {
-          label: "Logo",
-          items: [
-            { label: "Choose a PNG image…", run: () => actions.chooseLogo(row.folder) },
-            { label: "Remove", disabled: !row.folder.logo, run: () => actions.removeLogo(row.folder) },
+            ...onMany(`“${row.folder.name}”`, under),
+            { label: "Edit all…", run: () => editMany(under) },
           ],
         },
         "separator",
-        ...edit,
+        edit,
+        { label: "Move…", run: () => actions.moveForm((to) => call("move_folder", { id, parentId: to })) },
+        duplicateEntry,
+        remove,
+        "separator",
+        {
+          label: "Advanced",
+          items: [
+            ...shared,
+            vpnMenu({ folderId: id }, app.vpns.folders[id], row.folder.parent_id !== null),
+            {
+              label: "Logo",
+              items: [
+                { label: "Choose a PNG image…", run: () => actions.chooseLogo(row.folder) },
+                { label: "Remove", disabled: !row.folder.logo, run: () => actions.removeLogo(row.folder) },
+              ],
+            },
+          ],
+        },
       ];
     }
     const s = row.session;
+    const ssh = s.protocol === "ssh";
     return [
       { label: "Connect", keys: "Enter", run: () => openSession(s) },
       ...(s.protocol === "rdp"
@@ -247,54 +284,46 @@
               : { label: "Open in pane (experimental)", run: () => openDesktop(s) },
           ]
         : []),
-      vpnMenu({ sessionId: s.id }, app.vpns.sessions[s.id]),
-      { label: "File transfer (SFTP)…", disabled: s.protocol !== "ssh", run: () => openFiles(s) },
+      "separator",
+      { label: "File transfer (SFTP)…", disabled: !ssh, run: () => openFiles(s) },
+      { label: "Run command", disabled: !ssh, items: savedCommands((c) => runCommand(s, c)) },
       {
-        label: "Run command",
-        disabled: s.protocol !== "ssh",
-        items: [
-          ...app.commands.map((c) => ({ label: c.name, run: () => runCommand(s, c) })),
-          ...(app.commands.length ? ["separator" as const] : []),
-          { label: "Saved commands…", run: manageCommands },
-        ],
-      },
-      {
-        label: "Telnet",
+        label: "Check ports",
         items: [
           {
-            label: "From localhost…",
+            label: "From this computer…",
             // Behind a jump host, that is where it can be reached from.
             run: () => openCheck(s.jump_id ?? null, s.host, String(s.port)),
           },
-          { label: "From this host…", disabled: s.protocol !== "ssh", run: () => openCheck(s.id) },
+          { label: "From this host…", disabled: !ssh, run: () => openCheck(s.id) },
         ],
       },
       "separator",
+      { label: "Copy user name", run: () => actions.copyUserName(s) },
+      { label: "Copy password", run: () => actions.copyPassword(s) },
+      "separator",
+      edit,
+      duplicateEntry,
+      { label: "Move…", run: () => actions.moveForm((to) => call("move_session", { id: s.id, folderId: to })) },
+      { label: "Favorite", checked: s.favorite, run: () => actions.toggleFavorite(s) },
+      remove,
+      "separator",
       {
-        label: "Organize",
+        label: "Advanced",
         items: [
-          { label: "Move…", run: () => actions.moveForm((to) => call("move_session", { id: s.id, folderId: to })) },
-          { label: "Favorite", checked: s.favorite, run: () => actions.toggleFavorite(s) },
-        ],
-      },
-      {
-        label: "Credentials",
-        items: [
-          { label: "Copy password", run: () => actions.copyPassword(s) },
+          vpnMenu({ sessionId: s.id }, app.vpns.sessions[s.id]),
           { label: "Link KeePass…", run: () => actions.keepassForm("session", s.id) },
           { label: "Forget server identity…", run: () => actions.forgetHost(s) },
         ],
       },
-      "separator",
-      ...edit,
     ];
   }
 
   const tabMenuItems = (tab: TabData): MenuItem[] => [
-    { label: "Duplicate tab", run: () => duplicateTab(tab) },
     { label: "Rename…", run: () => renameTab(tab) },
+    { label: "Duplicate tab", run: () => duplicateTab(tab) },
     "separator",
-    { label: "Close", run: () => closeTab(tab.key) },
+    { label: "Close tab", run: () => closeTab(tab.key) },
   ];
 
   async function quit() {
@@ -314,7 +343,6 @@
     const tab = activeTab();
     const pane = activePane();
     const shown = pane ? sessionOf(pane) : undefined;
-    const picked = current?.kind === "session" ? current.session : undefined;
     const noPane = !pane;
     return [
       {
@@ -330,11 +358,6 @@
             ],
           },
           { label: "Quick connection…", keys: "Ctrl+Shift+K", run: actions.quickForm },
-          {
-            label: "Sync shared folders",
-            disabled: !app.shared.length,
-            run: () => syncAll(actions.unlock),
-          },
           "separator",
           {
             label: "Import",
@@ -349,9 +372,16 @@
             label: "Database",
             items: [
               { label: "Location (share)…", run: actions.databaseForm },
-              { label: "Remote copy…", run: actions.remoteForm },
-              { label: "Sync with remote copy", run: () => actions.syncRemote() },
               { label: "Backup…", run: actions.backupForm },
+            ],
+          },
+          {
+            label: "Sync",
+            items: [
+              { label: "Shared folders now", disabled: !app.shared.length, run: () => syncAll(actions.unlock) },
+              "separator",
+              { label: "Remote copy of the database…", run: actions.remoteForm },
+              { label: "Remote copy now", run: () => actions.syncRemote() },
             ],
           },
           "separator",
@@ -359,44 +389,75 @@
         ],
       },
       {
+        // What acts on the entry selected in the list.
+        label: "Host",
+        items: [
+          ...(current ? rowMenu(current) : [{ label: "Select a host or folder in the list", disabled: true }]),
+          "separator",
+          { label: "Search in the list…", keys: "Ctrl+Shift+F", run: () => searchBox?.focus() },
+          {
+            label: "Check reachability of all",
+            disabled: !app.tree.sessions.length,
+            run: () => available(app.tree.sessions.map((s) => s.id)),
+          },
+          {
+            label: "Clear status dots",
+            disabled: !Object.keys(app.availability).length,
+            run: () => (app.availability = {}),
+          },
+        ],
+      },
+      {
+        // What acts on the open pane.
         label: "Session",
         items: [
-          {
-            label: "Selected in the list",
-            disabled: !current,
-            items: current ? rowMenu(current) : [],
-          },
-          {
-            label: "Edit selected sessions…",
-            disabled: marked.length < 2,
-            run: () => editMany(marked),
-          },
-          { label: "Search…", keys: "Ctrl+Shift+F", run: () => searchBox?.focus() },
-          "separator",
-          { label: "Duplicate connection", keys: "Ctrl+Shift+T", disabled: noPane, run: () => duplicate() },
-          {
-            label: "Split",
-            disabled: noPane,
-            items: [
-              { label: "Right", keys: "Ctrl+Shift+D", run: () => split("columns") },
-              { label: "Down", keys: "Ctrl+Shift+E", run: () => split("rows") },
-            ],
-          },
-          {
-            label: "File transfer (SFTP)…",
-            disabled: (shown ?? picked)?.protocol !== "ssh",
-            run: () => {
-              const target = shown ?? picked;
-              if (target) openFiles(target);
-            },
-          },
-          "separator",
           {
             label: "Reconnect",
             keys: "Ctrl+Shift+R",
             disabled: noPane,
             run: () => pane && workspace?.reconnect(pane.key),
           },
+          { label: "Duplicate in a new tab", keys: "Ctrl+Shift+T", disabled: noPane, run: () => duplicate() },
+          { label: "Split right", keys: "Ctrl+Shift+D", disabled: noPane, run: () => split("columns") },
+          { label: "Split down", keys: "Ctrl+Shift+E", disabled: noPane, run: () => split("rows") },
+          "separator",
+          {
+            label: "File transfer (SFTP)…",
+            disabled: shown?.protocol !== "ssh",
+            run: () => shown && openFiles(shown),
+          },
+          {
+            label: "Broadcast",
+            items: [
+              {
+                label: app.live === null ? "Type in one, goes to all" : "Stop broadcasting",
+                keys: "Ctrl+Shift+M",
+                run: toggleBroadcast,
+              },
+              {
+                label: "Send to",
+                disabled: !tab,
+                items: [
+                  { label: "All shells", checked: app.live === ALL, run: () => startBroadcast(ALL) },
+                  ...app.groups.map((g) => ({
+                    label: g.name,
+                    checked: app.live === g.id,
+                    run: () => startBroadcast(g.id),
+                  })),
+                ],
+              },
+              {
+                label: "Add or remove this shell",
+                disabled: shown?.protocol !== "ssh",
+                run: () => pane && toggleReceiver(pane.key),
+              },
+              "separator",
+              { label: "Groups…", keys: "Ctrl+Shift+G", run: () => app.dialogs.push({ kind: "groups" }) },
+              { label: "New group from the shells of this tab", disabled: !tab, run: groupTab },
+              { label: "Command bar (one line at a time)", checked: app.broadcast, run: () => showBroadcast() },
+            ],
+          },
+          "separator",
           { label: "Close pane", keys: "Ctrl+Shift+W", disabled: noPane, run: () => pane && askClose([pane.key]) },
           { label: "Close tab", disabled: !tab, run: () => tab && closeTab(tab.key) },
         ],
@@ -429,9 +490,9 @@
           {
             label: "Theme",
             items: [
-              { label: "Light", checked: theme === "light", run: () => (theme = "light") },
-              { label: "Dark", checked: theme === "dark", run: () => (theme = "dark") },
-              { label: "System", checked: theme === "system", run: () => (theme = "system") },
+              { label: "Light", checked: app.theme === "light", run: () => (app.theme = "light") },
+              { label: "Dark", checked: app.theme === "dark", run: () => (app.theme = "dark") },
+              { label: "System", checked: app.theme === "system", run: () => (app.theme = "system") },
             ],
           },
           {
@@ -451,37 +512,6 @@
         ],
       },
       {
-        label: "Broadcast",
-        items: [
-          {
-            label: app.live === null ? "Broadcast (type in one, goes to all)" : "Stop broadcasting",
-            keys: "Ctrl+Shift+M",
-            run: toggleBroadcast,
-          },
-          {
-            label: "Broadcast to",
-            disabled: !tab,
-            items: [
-              { label: "All shells", checked: app.live === ALL, run: () => startBroadcast(ALL) },
-              ...app.groups.map((g) => ({
-                label: g.name,
-                checked: app.live === g.id,
-                run: () => startBroadcast(g.id),
-              })),
-            ],
-          },
-          {
-            label: "Add or remove this shell",
-            disabled: shown?.protocol !== "ssh",
-            run: () => pane && toggleReceiver(pane.key),
-          },
-          "separator",
-          { label: "Groups…", keys: "Ctrl+Shift+G", run: () => app.dialogs.push({ kind: "groups" }) },
-          { label: "New group from the shells of this tab", disabled: !tab, run: groupTab },
-          { label: "Command bar (one line at a time)", checked: app.broadcast, run: () => showBroadcast() },
-        ],
-      },
-      {
         label: "Tools",
         items: [
           { label: "Password generator…", run: () => app.dialogs.push({ kind: "generator" }) },
@@ -495,19 +525,9 @@
           },
           { label: "KeePass…", run: () => app.dialogs.push({ kind: "keepass" }) },
           { label: "Port check and ping…", run: () => openCheck() },
-          {
-            label: "Available on all hosts",
-            disabled: !app.tree.sessions.length,
-            run: () => available(app.tree.sessions.map((s) => s.id)),
-          },
-          {
-            label: "Clear status dots",
-            disabled: !Object.keys(app.availability).length,
-            run: () => (app.availability = {}),
-          },
-          "separator",
           { label: "Saved commands…", run: manageCommands },
-          { label: "Settings…", run: actions.settingsForm },
+          "separator",
+          { label: "Settings…", keys: "Ctrl+,", run: actions.settingsForm },
         ],
       },
       {
@@ -516,6 +536,9 @@
           { label: "User guide…", run: () => app.dialogs.push({ kind: "help" }) },
           { label: "Find an action…", keys: "Ctrl+Shift+P", run: () => (palette = true) },
           { label: "Keyboard shortcuts", run: () => message("Shortcuts", shortcutList) },
+          "separator",
+          { label: "Check for updates", run: () => lookForUpdate(true) },
+          "separator",
           { label: "About", run: about },
         ],
       },
@@ -577,7 +600,8 @@
       if (!(event.code in map)) return;
       if (app.dialogs.length) return;
       map[event.code]();
-    } else return;
+    } else if (event.ctrlKey && event.key === "," && !app.dialogs.length) void actions.settingsForm();
+    else return;
     event.preventDefault();
     event.stopPropagation();
   }
@@ -628,6 +652,8 @@
       }),
     ];
     onLocked(actions.unlock);
+    // On its own: a slow network must not hold back the window.
+    if (app.checkUpdates) void lookForUpdate(false);
     void refresh()
       .then(async () => {
         const { error } = await call<DatabaseInfo>("database_info");
@@ -802,7 +828,13 @@
         {app.unlocked ? "Unlocked" : "Locked"}
       </button>
       <span class="status" role="status" title={app.status}>{app.status}</span>
-      <small class="version">v{__APP_VERSION__}</small>
+      {#if update}
+        <button class="update" title="Version {update.version} is available" disabled={installing} onclick={getUpdate}>
+          Update to v{update.version}
+        </button>
+      {:else}
+        <small class="version">v{__APP_VERSION__}</small>
+      {/if}
     </footer>
   </aside>
 
@@ -926,6 +958,8 @@
     <FormDialog {dialog} />
   {:else if dialog.kind === "generator"}
     <Generator onclose={() => closeDialog(dialog)} />
+  {:else if dialog.kind === "health"}
+    <HealthDialog title={dialog.title} hosts={dialog.hosts} onclose={() => closeDialog(dialog)} />
   {:else if dialog.kind === "batch"}
     <BatchDialog
       title={dialog.title}
@@ -1085,6 +1119,11 @@
   .version {
     color: var(--muted);
     flex: none;
+  }
+  .update {
+    white-space: nowrap;
+    color: var(--accent);
+    border-color: var(--accent);
   }
   .status {
     flex: 1;

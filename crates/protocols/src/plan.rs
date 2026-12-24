@@ -88,6 +88,17 @@ impl Plan {
         })
     }
 
+    /// The chain a web session goes through; `None` when its page is loaded from here.
+    pub fn through(db: &Database, page: Id, keepass: &[KeePassFile]) -> Result<Option<Self>> {
+        let data = db.session(page)?.data;
+        if db.needs_review(page)? {
+            return Err(review(db, page)?);
+        }
+        data.jump_id
+            .map(|jump| Self::prepare(db, jump, keepass))
+            .transpose()
+    }
+
     pub fn prepare(db: &Database, session: Id, keepass: &[KeePassFile]) -> Result<Self> {
         let target = db.session(session)?.data;
         if target.protocol == Protocol::Web {

@@ -5,6 +5,7 @@
   import BroadcastBar from "./BroadcastBar.svelte";
   import DesktopPane from "./DesktopPane.svelte";
   import HostCard from "./HostCard.svelte";
+  import NewsPanel from "./NewsPanel.svelte";
   import Icon from "./Icon.svelte";
   import TerminalPane from "./TerminalPane.svelte";
   import { loggedOut } from "./lib/logout";
@@ -14,7 +15,7 @@
   import { ALL, members, recipients } from "./lib/broadcast";
   import { compute, dropSide, resize, type Gutter, type Side } from "./lib/layout";
   import {
-    app, askClose, closePane, duplicate, liveColor, openFiles, dropPanes, receiving as receivers, sessionOf, shells,
+    app, askClose, closePane, split, duplicate, liveColor, openFiles, dropPanes, receiving as receivers, sessionOf, shells,
     openSession, movePane, startBroadcast, stopBroadcast, tabOf, toggleReceiver, zoom, type Pane, type TabData,
   } from "./lib/store.svelte";
 
@@ -228,6 +229,9 @@
             <button title="Copy password" aria-label="Copy password" onclick={() => copyPassword(session)}><Icon name="key" size={15} /></button>
           {/if}
           <button class="extra" title="Duplicate in a new tab (Ctrl+Shift+T)" aria-label="Duplicate in a new tab (Ctrl+Shift+T)" onclick={() => duplicate(pane)}><Icon name="duplicate" size={15} /></button>
+          {#if session?.protocol === "ssh"}
+            <button class="extra" title="Search in the terminal (Ctrl+Shift+S)" aria-label="Search in the terminal (Ctrl+Shift+S)" onclick={() => refs[pane.key]?.search()}><Icon name="search" size={15} /></button>
+          {/if}
           <button class="extra" title="Reconnect (Ctrl+Shift+R)" aria-label="Reconnect (Ctrl+Shift+R)" onclick={() => reconnect(pane.key)}><Icon name="reconnect" size={15} /></button>
           <button class="extra" title="Zoom (Ctrl+Shift+Enter)" aria-label="Zoom (Ctrl+Shift+Enter)" onclick={zoom}><Icon name="maximize" size={15} /></button>
           <button title="Close (Ctrl+Shift+W)" aria-label="Close (Ctrl+Shift+W)" onclick={() => askClose([pane.key])}><Icon name="close" size={15} /></button>
@@ -259,6 +263,16 @@
               {covered}
               {dark}
               fontSize={app.fontSize}
+              actions={[
+                { label: "File transfer (SFTP)…", run: () => session && openFiles(session) },
+                "separator",
+                { label: "Split right", keys: "Ctrl+Shift+D", run: () => split("columns") },
+                { label: "Split down", keys: "Ctrl+Shift+E", run: () => split("rows") },
+                { label: "Duplicate in a new tab", keys: "Ctrl+Shift+T", run: () => duplicate(pane) },
+                { label: "Reconnect", keys: "Ctrl+Shift+R", run: () => reconnect(pane.key) },
+                "separator",
+                { label: "Close pane", keys: "Ctrl+Shift+W", run: () => askClose([pane.key]) },
+              ]}
               onstatus={(status) => (pane.status = status)}
               oninput={(data) => typed(pane, data)}
               onended={(code, typed) => {
@@ -307,6 +321,7 @@
                 {/each}
               </div>
             {/if}
+            {#if app.news && !picked}<NewsPanel />{/if}
           </div>
           <div class="cards">
             <button onclick={quickForm}>

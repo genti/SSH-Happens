@@ -1,6 +1,7 @@
 <script lang="ts">
   import { listen } from "@tauri-apps/api/event";
   import { onMount } from "svelte";
+  import { openKeepass, unlock } from "./lib/actions";
   import { call, failure, type Id } from "./lib/api";
   import { confirm, message, type Status } from "./lib/store.svelte";
   import { reviewed } from "./lib/sync";
@@ -21,13 +22,23 @@
   // The page asked for, and whether it is there to be moved around.
   let opened: Promise<unknown> | null = null;
   let ready = false;
+  // Id of the opening in progress, to be able to give it up.
+  let attempt = 0;
 
   export async function reconnect() {
     error = "";
     onstatus("connecting");
+    if (ready) {
+      let kept = false;
+      if (!(await asked(async () => (kept = await call<boolean>("web_reload", { key: paneKey, sessionId })))))
+        return;
+      if (kept) return;
+      // The way to the page is gone or has changed: it is opened anew.
+      await call("web_close", { key: paneKey }).catch(failed);
+      ready = false;
+    }
     // Nothing to reload after a refusal: it is asked for again.
-    if (!ready) opened = null;
-    else await asked(() => call("web_reload", { key: paneKey, sessionId }));
+    opened = null;
   }
 
   /** A session changed by sync is shown to the user before its address is loaded. */
@@ -37,7 +48,10 @@
       return true;
     } catch (e) {
       const f = failure(e);
+      if (f.kind === "locked" && (await unlock())) return asked(action);
       if (f.kind === "review" && (await reviewed(f.session!, f.message))) return asked(action);
+      if (f.kind === "keepass" && (await openKeepass(f.path!, f.keyfile))) return asked(action);
+      if (f.kind === "hostkey") void message("SERVER IDENTITY HAS CHANGED", f.message, true);
       failed(e);
       onstatus("closed");
       return false;
@@ -74,7 +88,10 @@
       if (!opened && rect) {
         last = now;
         opened = Promise.all(listening)
-          .then(() => asked(() => call("web_open", { key: paneKey, sessionId, rect })))
+          .then(() => {
+            attempt = Math.floor(Math.random() * 2 ** 48);
+            return asked(() => call("web_open", { key: paneKey, attempt, sessionId, rect }));
+          })
           .then((done) => {
             ready = done;
             // The pane may have moved while the user was being asked.
@@ -89,6 +106,7 @@
     follow();
     return () => {
       cancelAnimationFrame(frame);
+      if (!ready) void call("cancel_connect", { attempt });
       for (const l of listening) void l.then((stop) => stop());
       void opened?.then(() => call("web_close", { key: paneKey }));
     };

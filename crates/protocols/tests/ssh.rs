@@ -114,6 +114,7 @@ async fn expect(connection: &mut Connection, needle: &str) -> String {
             match event {
                 Event::Output(data) => text.push_str(&String::from_utf8_lossy(&data)),
                 Event::Notice(n) => text.push_str(&n),
+                Event::Lost => text.push_str("[lost]"),
                 Event::Closed(_) => break,
             }
             if text.contains(needle) {
@@ -278,6 +279,86 @@ async fn silent_server_times_out() {
     .await
     .expect("no time limit on the handshake");
     assert!(matches!(result, Err(Error::Timeout(_))));
+}
+
+/// Asks the tunnel for `host`, as the web view does, and returns the SOCKS status and stream.
+async fn socks(port: u16, host: &str, to: u16) -> (u8, TcpStream) {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    stream.write_all(&[5, 1, 0]).await.unwrap();
+    stream.read_exact(&mut [0; 2]).await.unwrap();
+    let mut request = vec![5, 1, 0, 3, host.len() as u8];
+    request.extend_from_slice(host.as_bytes());
+    request.extend_from_slice(&to.to_be_bytes());
+    stream.write_all(&request).await.unwrap();
+    let mut reply = [0; 10];
+    stream.read_exact(&mut reply).await.unwrap();
+    (reply[1], stream)
+}
+
+#[tokio::test]
+#[ignore = "needs scripts/test-ssh.sh"]
+async fn a_web_page_is_reached_through_a_host_and_nothing_else_is() {
+    let db = database();
+    let bastion = password_session(&db, "bastion", "test-password", None);
+    let mut page = SessionData::new("router", Protocol::Web, "https://inner/admin");
+    page.port = 0;
+    page.jump_id = Some(bastion);
+    let page = lock(&db).create_session(&page).unwrap();
+    let ui: Arc<dyn Ui> = TestUi::new(true, None);
+
+    let plan = Plan::through(&lock(&db), page, &[]).unwrap().unwrap();
+    let tunnel = Tunnel::open(plan, "inner", &db, &ui).await.unwrap();
+    assert_eq!(
+        tunnel.trust_name("inner"),
+        format!("inner via 127.0.0.1:{}", port())
+    );
+
+    let (status, mut stream) = socks(tunnel.port(), "inner", 22).await;
+    assert_eq!(status, 0);
+    assert_eq!(banner(&mut stream).await, "SSH-");
+    // Whoever finds the local port gets this page and not the rest of the far network.
+    let (status, _) = socks(tunnel.port(), "localhost", 22).await;
+    assert_ne!(status, 0);
+
+    let local = tunnel.port();
+    tunnel.close().await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(TcpStream::connect(("127.0.0.1", local)).await.is_err());
+}
+
+#[tokio::test]
+#[ignore = "needs scripts/test-ssh.sh"]
+async fn only_a_broken_connection_is_reported_as_lost() {
+    let db = database();
+    let id = password_session(&db, "lost", "test-password", None);
+    let ui = TestUi::new(true, None);
+
+    let mut logout = connect(&db, &ui, id).await.unwrap();
+    run(&logout, "exit").await;
+    assert!(!lost_before_closing(&mut logout).await);
+
+    let mut cut = connect(&db, &ui, id).await.unwrap();
+    // The server side of this connection dies without saying anything to the channel.
+    run(&cut, "kill -9 $PPID").await;
+    assert!(lost_before_closing(&mut cut).await);
+}
+
+/// Reads to the end of the session.
+async fn lost_before_closing(connection: &mut Connection) -> bool {
+    let wait = async {
+        let mut lost = false;
+        while let Some(event) = connection.events.recv().await {
+            match event {
+                Event::Lost => lost = true,
+                Event::Closed(_) => break,
+                _ => {}
+            }
+        }
+        lost
+    };
+    tokio::time::timeout(Duration::from_secs(20), wait)
+        .await
+        .expect("the session did not end")
 }
 
 fn free_port() -> u16 {

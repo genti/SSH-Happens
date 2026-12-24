@@ -32,6 +32,8 @@ yet**. RDP is tested only against an xrdp server, not a real Windows one. Detail
 
 ## Features
 
+- The home page shows the latest vulnerabilities used in attacks (CISA catalogue).
+- A lost connection is opened again by itself, and a folder of Linux servers has a health table.
 - Web sessions: a page (router, NAS, admin panel) opens in a pane beside the shells.
 - Several shells at once: resizable panes in a grid, duplication, broadcast groups (GUI only).
 - SSH and RDP sessions in nested folders, with tags, notes, favorites and fuzzy search.
@@ -62,7 +64,8 @@ On Linux you need stable Rust (rustup), Node 26 and:
     sudo apt install ./target/release/bundle/deb/*.deb
 
 The `.deb` installs `ssh-happens` (GUI) and `sshh` (TUI), and `sshh --update` (or
-`ssh-happens --update`) installs the latest published version, asking for the `sudo` password. `target/release/bundle/appimage/` holds the AppImage
+`ssh-happens --update`) installs the latest published version, asking for the `sudo` password. The GUI also looks
+for one at startup and offers to install it (Help › Check at startup turns this off). `target/release/bundle/appimage/` holds the AppImage
 (GUI only). TUI only: `cargo build --release -p sshh-tui`.
 
 ## Usage
@@ -103,10 +106,10 @@ equal sizes.
 **Broadcast**: press the Broadcast button in the title of the panes to include (or Ctrl+Shift+M
 for all shells of the tab, or “Broadcast” on a group): what you type in one of them, passwords
 included, reaches all of them, even in other tabs. The strip at the bottom lists them; stop with
-“Stop”, Ctrl+Shift+M or by locking the vault. To send a single line without it: Broadcast menu ›
+“Stop”, Ctrl+Shift+M or by locking the vault. To send a single line without it: Session menu › Broadcast ›
 Command bar.
 
-**Port check and ping**: right-click a session, “Telnet” › “From localhost” or “From this host”,
+**Port check and ping**: right-click a session, “Check ports” › “From this computer” or “From this host”,
 or Tools › Port check and ping. From an SSH host, ports are tried through a forwarding channel,
 without a shell; ping needs a Linux or Unix host. TCP only.
 
@@ -145,7 +148,8 @@ fingerprint; if it changes, the page is blocked. The page cannot reach the appli
 cookies are forgotten when the pane closes. There is no automatic login yet: two buttons on the pane
 copy the saved user name and password, to paste in the page. While a menu or dialog
 is open the page is hidden, and with the keyboard inside it the application shortcuts do not work.
-Tried on Linux only. In the TUI web sessions can be edited but not opened.
+With “Open through” the page is loaded as an SSH session sees it (router or panel of a far
+network, Linux only). Tried on Linux only. In the TUI web sessions can be edited but not opened.
 
 **Several sessions at once**: Ctrl+click or Shift+click in the list (Ctrl+Space and Shift+arrows
 from the keyboard), then right-click › “Edit N sessions…”; on a folder, “Edit all its sessions…”.

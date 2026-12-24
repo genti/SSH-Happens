@@ -34,22 +34,32 @@ fn is_loopback(host: &str) -> bool {
     host == "localhost" || host.parse::<IpAddr>().is_ok_and(|a| a.is_loopback())
 }
 
-/// Accepts connections on `listener` and carries them to `destination` (SOCKS if `None`).
+/// Accepts connections on `listener` and carries them to `destination` (SOCKS if `None`,
+/// limited to the host `only` when given).
 pub(crate) async fn serve(
     listener: TcpListener,
     handle: Arc<Handle<Client>>,
     destination: Option<(String, u16)>,
+    only: Option<String>,
 ) {
     let mut connections = JoinSet::new();
     while let Ok((mut socket, origin)) = listener.accept().await {
         let handle = handle.clone();
         let destination = destination.clone();
+        let only = only.clone();
         connections.spawn(async move {
             let socks = destination.is_none();
             let (host, port) = match destination {
                 Some(d) => d,
                 None => match socks_request(&mut socket).await {
-                    Ok(d) => d,
+                    Ok((host, port)) => {
+                        if only.is_some_and(|only| !only.eq_ignore_ascii_case(&host)) {
+                            // "Not allowed by ruleset".
+                            let _ = socket.write_all(&[5, 2, 0, 1, 0, 0, 0, 0, 0, 0]).await;
+                            return;
+                        }
+                        (host, port)
+                    }
                     Err(_) => return,
                 },
             };
@@ -142,7 +152,7 @@ pub(crate) async fn start(
                     Ok(listener) => {
                         let destination = (f.kind == ForwardKind::Local)
                             .then(|| (f.dest_host.clone(), f.dest_port));
-                        tasks.spawn(serve(listener, handle.clone(), destination));
+                        tasks.spawn(serve(listener, handle.clone(), destination, None));
                         let exposed = if is_loopback(bind) {
                             ""
                         } else {

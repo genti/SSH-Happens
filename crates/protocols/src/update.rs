@@ -1,7 +1,11 @@
-//! `--update`: installs the last published package. Uses the system `curl`, `sudo` and `apt`,
-//! so that only `sudo` ever sees a password.
+//! Looking for a newer release, and `--update`, which installs it. Uses the system `curl`,
+//! `sudo` and `apt`, so that only `sudo` ever sees a password.
 
-use std::{fs, io, path::Path, process::Command};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use sha2::{Digest, Sha256};
 
@@ -9,6 +13,34 @@ use crate::{Error, Result};
 
 const RELEASES: &str = "https://github.com/genti/SSH-Happens/releases";
 const PACKAGE: &str = "ssh-happens";
+const DEB: &str = "_amd64.deb";
+const WINDOWS_SETUP: &str = "_x64-setup.exe";
+
+/// How this copy of the application can be replaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    /// Installed from the `.deb`: `apt`, after the system has asked for the password.
+    Apt,
+    /// The Windows installer, which takes over once the application has closed.
+    Installer,
+    /// Anything else (AppImage, macOS, a build from sources): downloaded by hand.
+    ByHand,
+}
+
+pub fn way() -> Way {
+    let exe = std::env::current_exe().unwrap_or_default();
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        Way::Installer
+    } else if cfg!(all(target_os = "linux", target_arch = "x86_64"))
+        && exe.starts_with("/usr/bin")
+        && Path::new("/usr/bin/apt").exists()
+        && Path::new("/usr/bin/pkexec").exists()
+    {
+        Way::Apt
+    } else {
+        Way::ByHand
+    }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 struct Release {
@@ -30,8 +62,8 @@ fn version(text: &str) -> Option<(u64, u64, u64)> {
     parts.next().is_none().then_some(found)
 }
 
-/// The Debian package listed in a `SHA256SUMS` file.
-fn latest(list: &str) -> Option<Release> {
+/// The package ending with `suffix` listed in a `SHA256SUMS` file.
+fn latest(list: &str, suffix: &str) -> Option<Release> {
     list.lines().find_map(|line| {
         let (sha256, file) = line.split_once("  ")?;
         if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -42,7 +74,7 @@ fn latest(list: &str) -> Option<Release> {
         let number = file
             .strip_prefix(PACKAGE)?
             .strip_prefix('_')?
-            .strip_suffix("_amd64.deb")?;
+            .strip_suffix(suffix)?;
         Some(Release {
             version: version(number)?,
             file: file.to_owned(),
@@ -51,10 +83,50 @@ fn latest(list: &str) -> Option<Release> {
     })
 }
 
-fn fetch(address: &str, to: &Path) -> Result<()> {
-    let status = Command::new("curl")
+/// The version a checksum list offers, if it is later than `current`.
+fn announced(list: &str, current: &str) -> Option<String> {
+    let release = latest(list, DEB)?;
+    (release.version > version(current)?).then(|| release.name())
+}
+
+/// Asks GitHub for the last release: only its list of files is downloaded. `None` when up to
+/// date; nothing about this computer is sent.
+pub fn newer(current: &str) -> Result<Option<String>> {
+    let dir = tempfile::tempdir()?;
+    let list = dir.path().join("SHA256SUMS");
+    fetch(&format!("{RELEASES}/latest/download/SHA256SUMS"), &list)?;
+    Ok(announced(&fs::read_to_string(&list)?, current))
+}
+
+/// Shows the page of the last release, where the packages are, in the user's browser.
+pub fn open_download_page() -> Result<()> {
+    browse(&format!("{RELEASES}/latest"))
+}
+
+/// Opens an address we built ourselves in the user's browser.
+pub(crate) fn browse(address: &str) -> Result<()> {
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = Command::new(opener).arg(address).spawn()?;
+    // Collected when it ends, so that it does not stay as a zombie.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+pub(crate) fn fetch(address: &str, to: &Path) -> Result<()> {
+    let mut curl = Command::new("curl");
+    // Without this, a window of the console flashes beside the application.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut curl, 0x0800_0000);
+    let status = curl
         .args(["--fail", "--location", "--silent", "--show-error"])
-        .args(["--proto", "=https", "--connect-timeout", "10", "--output"])
+        .args(["--proto", "=https", "--connect-timeout", "10"])
+        .args(["--max-time", "600", "--output"])
         .arg(to)
         .arg(address)
         .status()
@@ -71,10 +143,10 @@ fn fetch(address: &str, to: &Path) -> Result<()> {
 
 /// Downloads the checksum list of the last release and, if it is newer than `current`, the
 /// package, checked against it. `None` when up to date.
-fn download(current: &str, dir: &Path) -> Result<Option<(String, std::path::PathBuf)>> {
+fn download(current: &str, suffix: &str, dir: &Path) -> Result<Option<(String, PathBuf)>> {
     let list = dir.join("SHA256SUMS");
     fetch(&format!("{RELEASES}/latest/download/SHA256SUMS"), &list)?;
-    let release = latest(&fs::read_to_string(&list)?)
+    let release = latest(&fs::read_to_string(&list)?, suffix)
         .ok_or_else(|| Error::Other("no published package".into()))?;
     if version(current).is_some_and(|current| release.version <= current) {
         return Ok(None);
@@ -97,6 +169,51 @@ fn download(current: &str, dir: &Path) -> Result<Option<(String, std::path::Path
     Ok(Some((release.name(), package)))
 }
 
+/// A folder for the downloaded package, readable by the unprivileged user `apt` reads
+/// packages with and writable only by us.
+fn workspace() -> Result<tempfile::TempDir> {
+    let dir = tempfile::tempdir()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(dir)
+}
+
+/// Downloads the later version for the application with a window and installs it, or starts
+/// its installer. Returns the version, `None` when up to date. After [`Way::Installer`] the
+/// application must close.
+pub fn install(current: &str) -> Result<Option<String>> {
+    let way = way();
+    let suffix = match way {
+        Way::Apt => DEB,
+        Way::Installer => WINDOWS_SETUP,
+        Way::ByHand => {
+            return Err(Error::Other(
+                "this copy is updated by hand: use the download page".into(),
+            ));
+        }
+    };
+    let dir = workspace()?;
+    let Some((name, package)) = download(current, suffix, dir.path())? else {
+        return Ok(None);
+    };
+    if way == Way::Installer {
+        // It runs after we are gone: the folder has to outlive us.
+        let _ = dir.keep();
+        Command::new(&package).spawn()?;
+    } else if !Command::new("pkexec")
+        .args(["/usr/bin/apt", "install", "--yes"])
+        .arg(&package)
+        .status()?
+        .success()
+    {
+        return Err(Error::Other("installation not completed".into()));
+    }
+    Ok(Some(name))
+}
+
 /// Run from a terminal: `sudo` asks there for the password.
 pub fn update(current: &str) -> Result<()> {
     if !cfg!(all(target_os = "linux", target_arch = "x86_64"))
@@ -106,14 +223,8 @@ pub fn update(current: &str) -> Result<()> {
             "--update works only on 64-bit (amd64) Debian, Ubuntu and derivatives".into(),
         ));
     }
-    let dir = tempfile::tempdir()?;
-    // Readable by the unprivileged user apt reads packages with; writable only by us.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))?;
-    }
-    let Some((name, package)) = download(current, dir.path())? else {
+    let dir = workspace()?;
+    let Some((name, package)) = download(current, DEB, dir.path())? else {
         println!("You already have the latest published version ({current}).");
         return Ok(());
     };
@@ -149,10 +260,12 @@ mod tests {
             line("sshh-linux-amd64"),
         ]
         .concat();
-        let found = latest(&list).unwrap();
+        let found = latest(&list, DEB).unwrap();
         assert_eq!(found.name(), "0.17.0");
         assert_eq!(found.file, "ssh-happens_0.17.0_amd64.deb");
         assert_eq!(found.sha256, "ab".repeat(32));
+        let setup = latest(&list, WINDOWS_SETUP).unwrap();
+        assert_eq!(setup.file, "ssh-happens_0.17.0_x64-setup.exe");
     }
 
     #[test]
@@ -163,18 +276,31 @@ mod tests {
             "ssh-happens_1.0_amd64.deb",
             "other_1.0.0_amd64.deb",
         ] {
-            assert_eq!(latest(&line(name)), None, "{name}");
+            assert_eq!(latest(&line(name), DEB), None, "{name}");
         }
-        assert_eq!(latest("abcd  ssh-happens_1.0.0_amd64.deb"), None, "short");
-        assert_eq!(latest("<html>error</html>"), None);
+        assert_eq!(
+            latest("abcd  ssh-happens_1.0.0_amd64.deb", DEB),
+            None,
+            "short"
+        );
+        assert_eq!(latest("<html>error</html>", DEB), None);
+    }
+
+    #[test]
+    fn only_a_later_version_is_announced() {
+        let list = line("ssh-happens_0.18.0_amd64.deb");
+        assert_eq!(announced(&list, "0.17.9"), Some("0.18.0".into()));
+        assert_eq!(announced(&list, "0.18.0"), None);
+        assert_eq!(announced(&list, "0.19.0"), None);
+        assert_eq!(announced("<html>error</html>", "0.17.0"), None);
     }
 
     #[test]
     #[ignore = "downloads from the published releases"]
     fn downloads_a_newer_package_and_nothing_when_up_to_date() {
         let dir = tempfile::tempdir().unwrap();
-        let (_, package) = download("0.0.1", dir.path()).unwrap().unwrap();
+        let (_, package) = download("0.0.1", DEB, dir.path()).unwrap().unwrap();
         assert!(fs::metadata(package).unwrap().len() > 1_000_000);
-        assert!(download("999.0.0", dir.path()).unwrap().is_none());
+        assert!(download("999.0.0", DEB, dir.path()).unwrap().is_none());
     }
 }
