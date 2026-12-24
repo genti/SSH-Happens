@@ -101,6 +101,11 @@ CREATE TABLE IF NOT EXISTS sync_roots (
     folder_id INTEGER PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE,
     config TEXT NOT NULL
 );
+-- Marks the sessions that are web pages. In `sessions` they read as SSH, which earlier
+-- versions sharing the file understand.
+CREATE TABLE IF NOT EXISTS web_sessions (
+    session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS sync_ids (
     root INTEGER NOT NULL,
     kind TEXT NOT NULL,
@@ -249,6 +254,25 @@ impl Database {
         if let Err(e) = self.conn.execute("VACUUM INTO ?1", [target]) {
             let _ = std::fs::remove_file(&path);
             return Err(e.into());
+        }
+        Ok(())
+    }
+
+    /// Puts the content of another database in place of this one, keeping what was here in
+    /// `<file>.previous`. The vault stays open only if it is the same.
+    pub(crate) fn replace_content(&mut self, from: &Path) -> Result<()> {
+        if let Some(local) = self.conn.path().filter(|p| !p.is_empty()) {
+            let previous = std::path::PathBuf::from(format!("{local}.previous"));
+            match std::fs::remove_file(&previous) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => self.backup(&previous)?,
+            }
+        }
+        let vault = self.meta::<serde_json::Value>("vault")?;
+        self.conn
+            .restore("main", from, None::<fn(rusqlite::backup::Progress)>)?;
+        if self.meta::<serde_json::Value>("vault")? != vault {
+            self.lock();
         }
         Ok(())
     }

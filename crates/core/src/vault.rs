@@ -86,7 +86,7 @@ fn unwrap_dek(header: &Header, password: &Secret) -> Result<Key> {
 }
 
 impl Database {
-    fn meta<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+    pub(crate) fn meta<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         let raw: Option<Vec<u8>> = self
             .conn
             .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))

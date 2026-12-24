@@ -2,6 +2,7 @@
 //!
 //! Presentation crates (GUI, TUI) use [`Database`] and never touch SQL or cryptography.
 
+mod approved;
 mod bulk;
 pub mod clipboard;
 mod commands;
@@ -18,6 +19,7 @@ mod logo;
 mod model;
 mod profiles;
 pub mod rdm;
+mod remote;
 mod search;
 mod secret;
 mod sessions;
@@ -27,6 +29,7 @@ pub mod transfer;
 mod vault;
 mod vpn;
 
+pub use approved::Approvals;
 pub use bulk::{BulkCredentials, BulkEdit, IdentityChange};
 pub use commands::SavedCommand;
 pub use db::Database;
@@ -36,6 +39,7 @@ pub use hosts::{HostKind, Trust};
 pub use keepass_link::{KeePassEntry, KeePassFile, KeePassLink};
 pub use location::{Location, Source};
 pub use model::*;
+pub use remote::{Keep, Outcome, RemoteCopy};
 pub use secret::Secret;
 pub use sessions::check_host;
 pub use vault::{MIN_MASTER_PASSWORD_CHARS, Settings};

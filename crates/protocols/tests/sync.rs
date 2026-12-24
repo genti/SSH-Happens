@@ -119,3 +119,29 @@ async fn simultaneous_writers_do_not_lose_entries() {
     assert_eq!(names(&a), ["due", "uno"]);
     assert_eq!(names(&b), ["due", "uno"]);
 }
+
+/// Runs a shell command on the test server, as another user of the folder could.
+fn on_server(command: &str) -> String {
+    let keys: PathBuf = std::env::var("SSHH_TEST_KEYS").unwrap().into();
+    let port = std::env::var("SSHH_TEST_SSH_PORT").unwrap();
+    let out = std::process::Command::new("ssh")
+        .args(["-F", "/dev/null", "-p", &port, "-i"])
+        .arg(keys.join("id_plain"))
+        .args(["-o", "StrictHostKeyChecking=no"])
+        .args(["-o", "UserKnownHostsFile=/dev/null"])
+        .args(["tester@127.0.0.1", command])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a server"]
+async fn a_link_planted_beside_the_shared_file_is_not_written_through() {
+    let (a, folder) = computer("linked.json");
+    on_server("echo keep > victim && ln -s victim linked.json.tmp");
+    add(&a, folder, "uno");
+    synchronise(folder, context(&a), None).await.unwrap();
+    assert_eq!(on_server("cat victim"), "keep\n");
+}

@@ -50,6 +50,7 @@ export const topics: Topic[] = [
       "Drag a terminal's title onto another one in the same tab to swap them: the layout stays.",
       "On a terminal's edge it goes beside it, if the tab has two or it comes from another tab; on + it opens a new tab.",
       "Drag the separators to resize; double-click restores equal sizes.",
+      "Selecting text in a terminal copies it for the middle button (Linux); Ctrl+Shift+C copies it to the clipboard. In vim or tmux with the mouse on, hold Shift to paste.",
     ],
   },
   {
@@ -78,6 +79,24 @@ export const topics: Topic[] = [
     ],
   },
   {
+    title: "Ending a session",
+    lines: [
+      "Logging out (exit, Ctrl+D, signing out of a desktop) closes the pane.",
+      "Closing a tab or pane while still logged in asks first, then ends the connection. A remote Windows session stays on the server, as when any client disconnects.",
+      "If the connection is lost, or could not be opened, the pane stays with the reason: press Enter to try again.",
+    ],
+  },
+  {
+    title: "Web pages",
+    lines: [
+      "A session with protocol “Web page” opens its address (http or https) inside the pane.",
+      "A certificate that cannot be verified is shown once: compare the fingerprint and accept it. If it changes, the page is blocked.",
+      "There is no automatic login: the two buttons on the pane copy the saved user name and password, to paste in the page (Ctrl+V or right-click).",
+      "Cookies and logins are forgotten when the pane closes. The page cannot reach the application.",
+      "While a menu or dialog is open the page is hidden. With the keyboard inside the page, the application's shortcuts do not work.",
+    ],
+  },
+  {
     title: "Port check and ping",
     lines: [
       "Right-click a session › “Telnet” › “From localhost” or “From this host”, or Tools › Port check and ping…",
@@ -92,6 +111,7 @@ export const topics: Topic[] = [
       "Profiles › “+ VPN profile”: choose the type and fill in the fields; the command that will run is shown below.",
       "Right-click a folder or a session › “VPN” to assign it.",
       "Opening a host that does not reply, you confirm the command and answer the client in the terminal (sudo, password, code).",
+      "The first time a command runs on this computer you are asked to confirm it, unless you saved it here.",
       "Press “Send saved password” only when the VPN client asks for it, not sudo.",
       "The VPN name at the bottom left reopens the terminal, from which you disconnect.",
     ],
@@ -132,6 +152,7 @@ export const topics: Topic[] = [
     lines: [
       "File › Import: Remote Desktop Manager, CSV, ~/.ssh/config.",
       "File › Export › CSV: without passwords, unless you ask for them and repeat the master password.",
+      "File › Database › Remote copy…: the whole database, profiles too, copied into a folder such as an OpenCloud one. “Sync with remote copy” sends or receives it; if both changed you choose which to keep. The copy is sealed with your vault: an altered one is refused, and on another computer the sender's master password is asked.",
       "File › Database: a backup copy, or a folder of your choice, a network share too.",
     ],
   },

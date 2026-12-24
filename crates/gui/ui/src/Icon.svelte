@@ -2,6 +2,8 @@
   // Outlines on a 24×24 grid, drawn with the colour of the text around them.
   const paths = {
     plus: "M12 5v14M5 12h14",
+    user: "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 20a8 6 0 0 1 16 0",
+    key: "M8 11a4 4 0 1 0 0 8a4 4 0 1 0 0-8M11 12l9-9M16 7l3 3",
     close: "M6 6l12 12M18 6L6 18",
     search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4-4",
     bolt: "M13 3L5 13h6l-1 8l8-10h-6z",

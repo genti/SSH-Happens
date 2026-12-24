@@ -32,7 +32,7 @@
   import { layouts } from "./lib/layout";
   import { flatten, type MenuItem } from "./lib/menu";
   import {
-    activePane, activeTab, addGroup, app, arrange, closeDialog, closePane, closeTab, confirm, cycleTab,
+    activePane, activeTab, addGroup, app, arrange, askClose, closeDialog, closeTab, confirm, cycleTab,
     duplicate, duplicateTab, focusNext, form, gather, message, sessionOf, movePane, onLocked, manageCommands, openCheck, openFiles, runCommand, runOnAll, checkAvailable, startVpn, openDesktop, openExternal, openSession, DESKTOP_INSIDE, refresh,
     run, liveColor, receiving, showBroadcast, split, startBroadcast, toggleBroadcast, toggleReceiver, tabTitle, toggleMember, zoom, zoomFont, type TabData,
   } from "./lib/store.svelte";
@@ -349,6 +349,8 @@
             label: "Database",
             items: [
               { label: "Location (share)…", run: actions.databaseForm },
+              { label: "Remote copy…", run: actions.remoteForm },
+              { label: "Sync with remote copy", run: () => actions.syncRemote() },
               { label: "Backup…", run: actions.backupForm },
             ],
           },
@@ -395,7 +397,7 @@
             disabled: noPane,
             run: () => pane && workspace?.reconnect(pane.key),
           },
-          { label: "Close pane", keys: "Ctrl+Shift+W", disabled: noPane, run: () => pane && closePane(pane.key) },
+          { label: "Close pane", keys: "Ctrl+Shift+W", disabled: noPane, run: () => pane && askClose([pane.key]) },
           { label: "Close tab", disabled: !tab, run: () => tab && closeTab(tab.key) },
         ],
       },
@@ -565,7 +567,7 @@
         KeyG: () => app.dialogs.push({ kind: "groups" }),
         KeyB: () => (app.sidebarHidden = !app.sidebarHidden),
         KeyR: () => pane && workspace?.reconnect(pane.key),
-        KeyW: () => pane && closePane(pane.key),
+        KeyW: () => pane && askClose([pane.key]),
         Enter: zoom,
         ArrowRight: () => focusNext(1),
         ArrowDown: () => focusNext(1),

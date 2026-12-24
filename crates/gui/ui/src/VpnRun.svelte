@@ -7,7 +7,7 @@
   import { onMount, untrack } from "svelte";
   import { unlock } from "./lib/actions";
   import { call, failure, type Output } from "./lib/api";
-  import { app, endVpn, settleVpn, type VpnRun } from "./lib/store.svelte";
+  import { app, confirm as ask, endVpn, settleVpn, type VpnRun } from "./lib/store.svelte";
   import { terminalThemes } from "./lib/theme";
 
   let { run, dark }: { run: VpnRun; dark: boolean } = $props();
@@ -51,7 +51,16 @@
       connection = remote = id;
       confirm();
     } catch (e) {
-      note = failure(e).message;
+      const f = failure(e);
+      // The first time on this computer: the command may come from someone else's database.
+      if (f.kind === "approve") {
+        const text = `This computer has not run this command before:\n\n${f.message}\n\nRun it only if you know what it does.`;
+        if (await ask("Run this command here?", text, "Run")) {
+          await call("vpn_approve", { vpnId: run.vpnId, down, line: f.message });
+          return start(down);
+        }
+      }
+      note = f.kind === "approve" ? "Not run: the command was not accepted." : f.message;
       run.state = "failed";
     }
   }

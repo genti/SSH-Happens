@@ -1,10 +1,15 @@
 import { open } from "@tauri-apps/plugin-dialog";
 // Operations on sessions, folders, profiles and the vault, with their dialogs.
 import { type DatabaseInfo, call, failure, type AuthMethod, type Entry, type Folder, type Id, type IdentityInput,
-  type Profile, type Session, type SessionInput, type Settings } from "./api";
+  type Profile, type Session, type SessionInput, type Settings, type Keep, type SyncOutcome,
+  type Login,
+} from "./api";
+import { outcomeText } from "./labels";
 import { folderPaths } from "./rows";
 import { app, ask, confirm, DESKTOP_INSIDE, form, message, notify, openQuick, refresh, run, type Field,
-  type Values } from "./store.svelte";
+  type Values,
+  unlocking,
+} from "./store.svelte";
 
 const AUTHS = [
   { value: "password", label: "Password" },
@@ -24,23 +29,26 @@ const profileOptions = () =>
   app.tree.profiles.map((p) => ({ value: String(p.id), label: p.name }));
 
 function identityFields(visible: (v: Values) => boolean): Field[] {
+  // A web page is signed in to by hand: only what can be copied is asked.
+  const signs = (v: Values) => visible(v) && v.protocol !== "web";
+  const withKey = (v: Values) => signs(v) && (v.auth === "keyfile" || v.auth === "storedkey");
   return [
     { key: "username", label: "User name", type: "text", visible },
     { key: "domain", label: "Domain", type: "text", visible },
-    { key: "auth", label: "Authentication", type: "select", options: AUTHS, visible },
+    { key: "auth", label: "Authentication", type: "select", options: AUTHS, visible: signs },
     { key: "password", label: "Password (empty: unchanged)", type: "password", visible },
     { key: "clear_password", label: "Remove saved password", type: "checkbox", visible },
     {
       key: "key_path",
       label: "Key file / file to import",
       type: "file",
-      visible: (v) => visible(v) && (v.auth === "keyfile" || v.auth === "storedkey"),
+      visible: withKey,
     },
     {
       key: "passphrase",
       label: "Key passphrase",
       type: "password",
-      visible: (v) => visible(v) && (v.auth === "keyfile" || v.auth === "storedkey"),
+      visible: withKey,
     },
   ];
 }
@@ -77,10 +85,15 @@ export function sessionForm(session: Session | null, folderId: Id | null = null)
         key: "protocol",
         label: "Protocol",
         type: "select",
-        options: [{ value: "ssh", label: "SSH" }, { value: "rdp", label: "RDP" }],
+        options: [
+          { value: "ssh", label: "SSH" },
+          { value: "rdp", label: "RDP" },
+          { value: "web", label: "Web page" },
+        ],
       },
-      { key: "host", label: "Host", type: "text" },
-      { key: "port", label: "Port (empty: default)", type: "number" },
+      { key: "host", label: "Host", type: "text", visible: (v) => v.protocol !== "web" },
+      { key: "host", label: "Address (https://…)", type: "text", visible: (v) => v.protocol === "web" },
+      { key: "port", label: "Port (empty: default)", type: "number", visible: (v) => v.protocol !== "web" },
       { key: "folder_id", label: "Folder", type: "select", options: folderOptions() },
       {
         key: "credentials",
@@ -105,6 +118,7 @@ export function sessionForm(session: Session | null, folderId: Id | null = null)
         key: "jump_id",
         label: "Jump host",
         type: "select",
+        visible: (v) => v.protocol !== "web",
         options: [
           { value: "", label: "(none)" },
           ...jumps.map((s) => ({ value: String(s.id), label: s.name })),
@@ -141,12 +155,13 @@ export function sessionForm(session: Session | null, folderId: Id | null = null)
         name: str(v.name),
         protocol: str(v.protocol) as Session["protocol"],
         host: str(v.host),
-        port: Number(v.port || 0),
+        // The port of a page is in its address.
+        port: v.protocol === "web" ? 0 : Number(v.port || 0),
         credentials: str(v.credentials) as Session["credentials"],
         profile_id: idOrNull(v.profile_id),
         identity: identityInput(v),
-        jump_id: idOrNull(v.jump_id),
-        forwards: str(v.forwards),
+        jump_id: v.protocol === "web" ? null : idOrNull(v.jump_id),
+        forwards: v.protocol === "web" ? "" : str(v.forwards),
         tags: str(v.tags).split(";").map((t) => t.trim()).filter(Boolean),
         notes: str(v.notes),
         favorite: Boolean(v.favorite),
@@ -384,6 +399,17 @@ export async function copyPassword(s: Session) {
   }
 }
 
+export async function copyUserName(s: Session) {
+  try {
+    const login = await call<Login | null>("login", { sessionId: s.id });
+    const name = login?.identity.username;
+    if (name) await copyValue("User name", name);
+    else notify("No user name saved");
+  } catch (error) {
+    message("Error", failure(error).message);
+  }
+}
+
 /** For what is not secret but goes on the same clipboard as passwords. */
 export async function copyValue(what: string, text: string) {
   try {
@@ -395,7 +421,8 @@ export async function copyValue(what: string, text: string) {
 }
 
 export async function forgetHost(s: Session) {
-  const text = `Saved identity of ${s.host}:${s.port}.\nDo this only if you know why it changed.`;
+  const address = s.protocol === "web" ? s.host : `${s.host}:${s.port}`;
+  const text = `Saved identity of ${address}.\nDo this only if you know why it changed.`;
   if (await confirm("Forget the server identity?", text, "Forget")) await run(() => call("forget_host", { sessionId: s.id }));
 }
 
@@ -541,6 +568,99 @@ export async function databaseForm() {
       await refresh();
       // Not awaited: this dialog has to close first.
       void unlock();
+    },
+  });
+}
+
+export async function remoteForm() {
+  const file = await call<string | null>("remote_file");
+  form({
+    title: "Remote copy",
+    message:
+      (file ? `In use: ${file}\n\n` : "") +
+      "A copy of the whole database, connections and profiles, in a folder of your choice: an " +
+      "OpenCloud one, say. You keep working on the local database; the copy is updated only with " +
+      "“Sync with remote copy”. Passwords and keys are encrypted with the master password; names, " +
+      "hosts, users and notes are not.",
+    ok: "Save",
+    fields: [
+      {
+        key: "what",
+        label: "Remote copy",
+        type: "select",
+        options: [
+          { value: "folder", label: "In a chosen folder" },
+          { value: "none", label: "None" },
+        ],
+      },
+      { key: "path", label: "Folder", type: "folder", visible: (v) => v.what === "folder" },
+    ],
+    values: { what: "folder", path: "" },
+    submit: async (v) => {
+      if (v.what === "folder" && !str(v.path).trim()) throw new Error("choose the folder");
+      await call("set_remote", { path: v.what === "folder" ? str(v.path).trim() : null });
+      // Not awaited: this dialog has to close first.
+      if (v.what === "folder") void syncRemote();
+    },
+  });
+}
+
+export async function syncRemote(keep: Keep | null = null, password: string | null = null): Promise<void> {
+  try {
+    const outcome = await unlocking(() => call<SyncOutcome>("sync_remote", { keep, password }));
+    if (outcome === "conflict") return remoteConflict();
+    await refresh();
+    message("Remote copy", outcomeText(outcome));
+  } catch (error) {
+    const f = failure(error);
+    if (f.kind === "copy-password") return copyPasswordForm(keep);
+    if (f.kind !== "tampered") return message("Not synced", f.message);
+    const text = `${f.message}.\n\nReplace it with this computer's data? The file in the folder is kept beside it, as “.previous”.`;
+    if (await confirm("The remote copy cannot be trusted", text, "Replace it")) await syncRemote("local");
+  }
+}
+
+function copyPasswordForm(keep: Keep | null) {
+  form({
+    title: "Master password of the remote copy",
+    message:
+      "The copy was made with another vault. Its master password proves that it is yours: " +
+      "the one of the computer that sent it.",
+    ok: "Continue",
+    fields: [{ key: "password", label: "Master password", type: "password" }],
+    values: { password: "" },
+    // Not awaited: this dialog has to close first.
+    submit: (v) => {
+      if (v.password) void syncRemote(keep, String(v.password));
+    },
+  });
+}
+
+function remoteConflict() {
+  form({
+    title: "Both copies changed",
+    message:
+      "This computer and the remote copy both changed since the last sync. The two cannot be " +
+      "merged: choose which one to keep. The other is saved beside it, with “.previous” added " +
+      "to its name.",
+    danger: true,
+    ok: "Continue",
+    fields: [
+      {
+        key: "keep",
+        label: "Keep",
+        type: "select",
+        options: [
+          { value: "", label: "Neither for now" },
+          { value: "local", label: "This computer's" },
+          { value: "remote", label: "The remote copy's" },
+        ],
+      },
+    ],
+    values: { keep: "" },
+    // Not awaited: this dialog has to close first.
+    submit: (v) => {
+      if (v.keep) void syncRemote(v.keep as Keep);
     },
   });
 }

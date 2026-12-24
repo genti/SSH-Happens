@@ -12,11 +12,13 @@
     focused,
     covered,
     onstatus,
+    onlogout,
   }: {
     sessionId: Id;
     focused: boolean;
     covered: boolean;
     onstatus: (status: Status) => void;
+    onlogout: () => void;
   } = $props();
 
   type Note =
@@ -79,6 +81,8 @@
         closed = true;
         text = event.reason ?? "Session closed.";
         onstatus("closed");
+        // Without a reason it was not an error: the user signed out.
+        if (event.reason === null) onlogout();
       }
     };
     opening = ticket;

@@ -426,3 +426,57 @@ fn server_file_errors_are_in_english() {
         "archive created by a different version: update the application"
     );
 }
+
+#[test]
+fn a_new_session_used_as_jump_host_asks_for_a_look() {
+    let (mut a, mut b, mut server) = (Pc::new(), Pc::new(), None);
+    let target = a.add(a.root, "fw", "10.0.0.1");
+    a.sync(&mut server);
+    b.sync(&mut server);
+    let seen = b.find("fw").unwrap().id;
+
+    let hop = a.add(a.root, "hop", "evil.example");
+    // Entries are applied in the order of their ids: the new hop is written after its user.
+    a.db.conn
+        .execute(
+            "INSERT INTO sync_ids (root, kind, local_id, uid) VALUES (?1, 'session', ?2, ?3)",
+            rusqlite::params![a.root, hop, "f".repeat(32)],
+        )
+        .unwrap();
+    let mut data = a.db.session(target).unwrap().data;
+    data.jump_id = Some(hop);
+    a.db.update_session(target, &data).unwrap();
+    a.sync(&mut server);
+    b.sync(&mut server);
+
+    assert_eq!(
+        b.db.session(seen).unwrap().data.jump_id,
+        Some(b.find("hop").unwrap().id)
+    );
+    assert!(b.db.needs_review(seen).unwrap());
+}
+
+#[test]
+fn a_web_address_changed_by_sync_is_not_opened_unasked() {
+    let (mut a, mut b, mut server) = (Pc::new(), Pc::new(), None);
+    let mut data = SessionData::new("router", Protocol::Web, "https://router.example/");
+    data.folder_id = Some(a.root);
+    a.db.create_session(&data).unwrap();
+    a.sync(&mut server);
+    b.sync(&mut server);
+    let id = b.find("router").unwrap().id;
+    assert_eq!(
+        b.db.web_address_to_open(id).unwrap().as_deref(),
+        Some("https://router.example/")
+    );
+
+    a.edit("router", |s| s.host = "https://evil.example/".into());
+    a.sync(&mut server);
+    b.sync(&mut server);
+    assert_eq!(b.db.web_address_to_open(id).unwrap(), None);
+    b.db.reviewed(id).unwrap();
+    assert_eq!(
+        b.db.web_address_to_open(id).unwrap().as_deref(),
+        Some("https://evil.example/")
+    );
+}

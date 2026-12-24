@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use sshh_core::clipboard::Clipboard as _;
 use sshh_core::{
     AuthMethod, BulkCredentials, BulkEdit, Credentials, Database, Forward, HostKind, Id, Identity,
-    IdentityChange, KeePassFile, KeePassLink, Location, Owner, Protocol, Secret, SecretChanges,
-    SecretKind, SessionData, Settings, Source,
+    IdentityChange, KeePassFile, KeePassLink, Keep, Location, Outcome, Owner, Protocol, RemoteCopy,
+    Secret, SecretChanges, SecretKind, SessionData, Settings, Source,
     clipboard::{ClipboardCleaner, SystemClipboard},
     format_forwards, generator, parse_forwards,
     transfer::{CsvTable, DuplicatePolicy, ExportPasswords, Field, Mapping},
@@ -40,10 +40,11 @@ pub struct Failure {
 impl From<sshh_core::Error> for Failure {
     fn from(e: sshh_core::Error) -> Self {
         Self {
-            kind: if matches!(e, sshh_core::Error::Locked) {
-                "locked"
-            } else {
-                "error"
+            kind: match e {
+                sshh_core::Error::Locked => "locked",
+                sshh_core::Error::CopyPassword => "copy-password",
+                sshh_core::Error::Tampered => "tampered",
+                _ => "error",
             },
             message: e.to_string(),
             ..Default::default()
@@ -140,6 +141,16 @@ impl State {
     pub fn tick_clipboard(&self, now: Instant) {
         let (board, cleaner) = &mut *guard(&self.clipboard);
         let _ = cleaner.tick(board, now);
+    }
+
+    /// What is selected in a terminal, for the middle button.
+    pub fn select(&self, text: &str) {
+        // Without it, selecting just does not offer a paste.
+        let _ = guard(&self.clipboard).0.set_primary(text);
+    }
+
+    pub fn selection(&self) -> Option<String> {
+        guard(&self.clipboard).0.primary()
     }
 
     /// What the local clipboard holds, for a remote desktop. Files come first: copying them
@@ -616,8 +627,10 @@ pub fn forget_host(state: Managed<'_, State>, session_id: Id) -> Reply<bool> {
     let kind = match data.protocol {
         Protocol::Ssh => HostKind::Ssh,
         Protocol::Rdp => HostKind::Rdp,
+        Protocol::Web => HostKind::Web,
     };
-    Ok(db.forget_host(kind, &data.host, data.port)?)
+    let (host, port) = data.endpoint();
+    Ok(db.forget_host(kind, &host, port)?)
 }
 
 #[derive(Deserialize)]
@@ -726,6 +739,17 @@ pub fn copy_password(state: Managed<'_, State>, session_id: Id) -> Reply<u64> {
         ..Default::default()
     })?;
     state.copy(secret)
+}
+
+#[tauri::command(async)]
+pub fn select_text(state: Managed<'_, State>, text: String) {
+    state.select(&text);
+}
+
+/// For a middle click in a terminal.
+#[tauri::command(async)]
+pub fn selected_text(state: Managed<'_, State>) -> Option<String> {
+    state.selection()
 }
 
 #[tauri::command]
@@ -1016,6 +1040,31 @@ pub fn retry_database(state: Managed<'_, State>) -> Reply {
     let database = Location::current()?.open()?;
     state.replace_database(database);
     Ok(())
+}
+
+#[tauri::command]
+pub fn remote_file() -> Reply<Option<PathBuf>> {
+    Ok(RemoteCopy::of_user()?.file()?)
+}
+
+/// `path` is a folder or a file; `None` stops using a remote copy.
+#[tauri::command]
+pub fn set_remote(path: Option<PathBuf>) -> Reply {
+    Ok(RemoteCopy::of_user()?.set(path.as_deref())?)
+}
+
+#[tauri::command(async)]
+pub fn sync_remote(
+    state: Managed<'_, State>,
+    keep: Option<Keep>,
+    password: Option<String>,
+) -> Reply<Outcome> {
+    let password = password.map(Secret::new);
+    let outcome = RemoteCopy::of_user()?.sync(&mut state.db(), keep, password.as_ref())?;
+    if outcome == Outcome::Received {
+        state.forget_secrets();
+    }
+    Ok(outcome)
 }
 
 /// A full copy of the database, secrets still encrypted.

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type Id = number;
-export type Protocol = "ssh" | "rdp";
+export type Protocol = "ssh" | "rdp" | "web";
 export type AuthMethod = "password" | "keyfile" | "storedkey" | "agent";
 
 export interface Identity {
@@ -117,7 +117,7 @@ export interface Entry {
 }
 
 export interface Failure {
-  kind: "error" | "locked" | "keepass" | "hostkey" | "cancelled" | "exists" | "review";
+  kind: "error" | "locked" | "keepass" | "hostkey" | "cancelled" | "exists" | "review" | "copy-password" | "tampered" | "approve";
   message: string;
   path: string | null;
   keyfile: string | null;
@@ -166,6 +166,9 @@ export interface DatabaseInfo {
   source: "default" | "chosen" | "environment";
   error: string | null;
 }
+
+export type Keep = "local" | "remote";
+export type SyncOutcome = "uptodate" | "sent" | "received" | "conflict";
 
 export type Output =
   | { type: "notice"; text: string }

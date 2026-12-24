@@ -7,12 +7,14 @@
   import HostCard from "./HostCard.svelte";
   import Icon from "./Icon.svelte";
   import TerminalPane from "./TerminalPane.svelte";
-  import { quickForm, sessionForm } from "./lib/actions";
+  import { loggedOut } from "./lib/logout";
+  import WebPane from "./WebPane.svelte";
+  import { copyPassword, copyUserName, quickForm, sessionForm } from "./lib/actions";
   import type { Session } from "./lib/api";
   import { ALL, members, recipients } from "./lib/broadcast";
   import { compute, dropSide, resize, type Gutter, type Side } from "./lib/layout";
   import {
-    app, closePane, duplicate, liveColor, openFiles, dropPanes, receiving as receivers, sessionOf, shells,
+    app, askClose, closePane, duplicate, liveColor, openFiles, dropPanes, receiving as receivers, sessionOf, shells,
     openSession, movePane, startBroadcast, stopBroadcast, tabOf, toggleReceiver, zoom, type Pane, type TabData,
   } from "./lib/store.svelte";
 
@@ -28,11 +30,15 @@
 
   const refs: Record<number, ReturnType<typeof TerminalPane>> = {};
   const desktops: Record<number, ReturnType<typeof DesktopPane>> = {};
+  const pages: Record<number, ReturnType<typeof WebPane>> = {};
   let area: HTMLDivElement;
+  /** While a title is dragged, the page under the pointer must not hide where it lands. */
+  let dragging = $state(false);
 
   export function reconnect(key: number) {
     void refs[key]?.reconnect();
     void desktops[key]?.reconnect();
+    void pages[key]?.reconnect();
   }
 
   // A fixed order: elements are never moved in the document.
@@ -75,6 +81,7 @@
     const under = (e: PointerEvent) => document.elementFromPoint(e.clientX, e.clientY);
     const end = () => {
       title.onpointermove = title.onpointerup = title.onlostpointercapture = null;
+      dragging = false;
       over(null);
       landing = null;
     };
@@ -83,6 +90,7 @@
       // A click that trembles is still a click.
       moving ||= Math.hypot(e.clientX - event.clientX, e.clientY - event.clientY) > 6;
       if (!moving) return;
+      dragging = true;
       const found = under(e);
       const pane = found?.closest<HTMLElement>("[data-pane]");
       const target = Number(pane?.dataset.pane);
@@ -214,19 +222,33 @@
           {#if session?.protocol === "ssh" && session.id > 0}
             <button title="File (SFTP)" aria-label="File (SFTP)" onclick={() => openFiles(session)}><Icon name="files" size={15} /></button>
           {/if}
+          {#if session?.protocol === "web" && session.id > 0}
+            <!-- To paste in the page: its login fields are filled by hand. -->
+            <button title="Copy user name" aria-label="Copy user name" onclick={() => copyUserName(session)}><Icon name="user" size={15} /></button>
+            <button title="Copy password" aria-label="Copy password" onclick={() => copyPassword(session)}><Icon name="key" size={15} /></button>
+          {/if}
           <button class="extra" title="Duplicate in a new tab (Ctrl+Shift+T)" aria-label="Duplicate in a new tab (Ctrl+Shift+T)" onclick={() => duplicate(pane)}><Icon name="duplicate" size={15} /></button>
           <button class="extra" title="Reconnect (Ctrl+Shift+R)" aria-label="Reconnect (Ctrl+Shift+R)" onclick={() => reconnect(pane.key)}><Icon name="reconnect" size={15} /></button>
           <button class="extra" title="Zoom (Ctrl+Shift+Enter)" aria-label="Zoom (Ctrl+Shift+Enter)" onclick={zoom}><Icon name="maximize" size={15} /></button>
-          <button title="Close (Ctrl+Shift+W)" aria-label="Close (Ctrl+Shift+W)" onclick={() => closePane(pane.key)}><Icon name="close" size={15} /></button>
+          <button title="Close (Ctrl+Shift+W)" aria-label="Close (Ctrl+Shift+W)" onclick={() => askClose([pane.key])}><Icon name="close" size={15} /></button>
         </header>
         <div class="body">
-          {#if pane.desktop}
+          {#if session?.protocol === "web"}
+            <WebPane
+              bind:this={pages[pane.key]}
+              paneKey={pane.key}
+              sessionId={pane.sessionId}
+              shown={at !== null && !covered && !dragging}
+              onstatus={(status) => (pane.status = status)}
+            />
+          {:else if pane.desktop}
             <DesktopPane
               bind:this={desktops[pane.key]}
               sessionId={pane.sessionId}
               focused={at !== null && index === tab.focused}
               {covered}
               onstatus={(status) => (pane.status = status)}
+              onlogout={() => closePane(pane.key)}
             />
           {:else}
             <TerminalPane
@@ -239,6 +261,9 @@
               fontSize={app.fontSize}
               onstatus={(status) => (pane.status = status)}
               oninput={(data) => typed(pane, data)}
+              onended={(code, typed) => {
+                if (session && loggedOut(session.protocol, code, typed)) closePane(pane.key);
+              }}
             />
           {/if}
         </div>

@@ -18,6 +18,7 @@
     fontSize,
     onstatus,
     oninput,
+    onended,
   }: {
     sessionId: Id;
     visible: boolean;
@@ -29,6 +30,8 @@
     onstatus: (status: Status) => void;
     /** What is typed here; who receives it is decided outside. */
     oninput: (data: string) => void;
+    /** The other side ended the session; `typed` if anything had been sent to it. */
+    onended: (code: number | null, typed: boolean) => void;
   } = $props();
 
   let host: HTMLDivElement;
@@ -37,6 +40,7 @@
   let connection: number | null = null;
   let closed = $state(false);
   let attempt = 0;
+  let typed = false;
   // Id of the connection being opened, to be able to give it up.
   let opening: number | null = null;
   // Keystrokes are sent one after the other, so they arrive in order.
@@ -50,6 +54,7 @@
   async function connect() {
     if (!terminal) return;
     closed = false;
+    typed = false;
     onstatus("connecting");
     const mine = ++attempt;
     const ticket = Math.floor(Math.random() * 2 ** 48);
@@ -76,6 +81,7 @@
         connection = null;
         closed = true;
         onstatus("closed");
+        onended(event.code ?? null, typed);
       }
     };
     say("Connecting…");
@@ -123,6 +129,7 @@
   export function send(data: string): boolean {
     const id = connection;
     if (id === null) return false;
+    typed = true;
     input = input.then(() => call("send_input", { id, data })).catch(() => {});
     return true;
   }
@@ -152,6 +159,30 @@
       if (connection !== null) oninput(data);
       else if (closed && data === "\r") void connect();
     });
+    // Selected text is what the middle button pastes, here and in other applications. Sent
+    // once the mouse rests, not at every character of a drag.
+    let selecting = 0;
+    term.onSelectionChange(() => {
+      clearTimeout(selecting);
+      selecting = window.setTimeout(() => {
+        const text = term.getSelection();
+        if (text) void call("select_text", { text });
+      }, 150);
+    });
+    // The middle button pastes the selection. A program that follows the mouse (vim, tmux)
+    // gets the click instead, unless Shift is held. Taken on the way down, so that neither
+    // xterm nor the web view pastes a second time.
+    const middle = (event: MouseEvent) => {
+      if (event.button !== 1 || (term.modes.mouseTrackingMode !== "none" && !event.shiftKey)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== "mouseup") return;
+      term.focus();
+      void call<string | null>("selected_text").then((text) => {
+        if (text && connection !== null) term.paste(text);
+      });
+    };
+    for (const kind of ["mousedown", "mouseup", "auxclick"] as const) host.addEventListener(kind, middle, true);
     term.onResize(({ cols, rows }) => {
       if (connection !== null) void call("resize", { id: connection, cols, rows });
     });

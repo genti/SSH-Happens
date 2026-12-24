@@ -8,7 +8,8 @@ use crate::{
 };
 
 const SELECT: &str = "SELECT id, folder_id, name, protocol, host, port, cred_mode, profile_id,
-    identity, jump_id, forwards, tags, notes, favorite FROM sessions";
+    identity, jump_id, forwards, tags, notes, favorite,
+    EXISTS (SELECT 1 FROM web_sessions w WHERE w.session_id = sessions.id) FROM sessions";
 
 fn bad_column(index: usize) -> rusqlite::Error {
     rusqlite::Error::InvalidColumnType(index, "session".into(), rusqlite::types::Type::Text)
@@ -31,7 +32,11 @@ fn row(r: &Row<'_>) -> rusqlite::Result<Session> {
         data: SessionData {
             folder_id: r.get(1)?,
             name: r.get(2)?,
-            protocol: Protocol::parse(&r.get::<_, String>(3)?).ok_or_else(|| bad_column(3))?,
+            protocol: match Protocol::parse(&r.get::<_, String>(3)?) {
+                Some(Protocol::Ssh) if r.get(14)? => Protocol::Web,
+                Some(protocol) => protocol,
+                None => return Err(bad_column(3)),
+            },
             host: r.get(4)?,
             port: r.get(5)?,
             credentials,
@@ -49,6 +54,46 @@ fn to_json<T: serde::Serialize>(value: &T) -> Result<String> {
 }
 
 /// Hosts end up as arguments of external RDP clients: keep them unambiguous.
+/// Only pages served over HTTP or HTTPS: no local files, scripts, logins written in the
+/// address or the origins of the application itself.
+fn web_address(address: &str) -> Result<url::Url> {
+    let url = url::Url::parse(address.trim())
+        .map_err(|_| invalid("write the whole address, like https://host/page"))?;
+    let host = url.host_str().unwrap_or_default();
+    if !matches!(url.scheme(), "http" | "https") || host.is_empty() {
+        return Err(invalid("the address must start with http:// or https://"));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(invalid("do not write user or password in the address"));
+    }
+    if matches!(host, "tauri.localhost" | "ipc.localhost") {
+        return Err(invalid("this address belongs to the application"));
+    }
+    Ok(url)
+}
+
+/// The address of a session, typed or received, is valid for its protocol.
+pub(crate) fn check_address(protocol: Protocol, host: &str) -> Result<()> {
+    match protocol {
+        Protocol::Web => web_address(host).map(drop),
+        Protocol::Ssh | Protocol::Rdp => check_host(host),
+    }
+}
+
+impl SessionData {
+    /// The machine and port reached over the network: for a web page, those of its address.
+    pub fn endpoint(&self) -> (String, u16) {
+        if self.protocol == Protocol::Web
+            && let Ok(url) = web_address(&self.host)
+            && let Some(host) = url.host_str()
+        {
+            let host = host.trim_start_matches('[').trim_end_matches(']');
+            return (host.to_owned(), url.port_or_known_default().unwrap_or(443));
+        }
+        (self.host.clone(), self.port)
+    }
+}
+
 pub fn check_host(host: &str) -> Result<()> {
     if host.is_empty() {
         return Err(invalid("the host is required"));
@@ -80,12 +125,13 @@ impl Database {
         if data.name.trim().is_empty() {
             return Err(invalid("the session name is required"));
         }
-        check_host(&data.host)?;
+        check_address(data.protocol, &data.host)?;
         // ";" separates tags in CSV files.
         if data.tags.iter().any(|t| t.contains(';')) {
             return Err(invalid("a tag cannot contain \";\""));
         }
-        if data.port == 0 {
+        // For a web page the port comes from the address.
+        if data.port == 0 && data.protocol != Protocol::Web {
             return Err(invalid("invalid port"));
         }
         if let Some(folder) = data.folder_id {
@@ -122,6 +168,12 @@ impl Database {
             Credentials::Custom(i) => ("custom", None, Some(to_json(i)?)),
             Credentials::None => ("none", None, None),
         };
+        let web = data.protocol == Protocol::Web;
+        let (host, port) = if web {
+            (data.host.trim(), data.endpoint().1)
+        } else {
+            (data.host.as_str(), data.port)
+        };
         // With a NULL id SQLite assigns a new one.
         self.conn.execute(
             "INSERT INTO sessions (id, folder_id, name, protocol, host, port, cred_mode, profile_id,
@@ -135,9 +187,9 @@ impl Database {
                 id,
                 data.folder_id,
                 data.name.trim(),
-                data.protocol.as_str(),
-                data.host,
-                data.port,
+                if web { "ssh" } else { data.protocol.as_str() },
+                host,
+                port,
                 mode,
                 profile,
                 identity,
@@ -148,7 +200,16 @@ impl Database {
                 data.favorite,
             ],
         )?;
-        Ok(id.unwrap_or_else(|| self.conn.last_insert_rowid()))
+        let id = id.unwrap_or_else(|| self.conn.last_insert_rowid());
+        self.conn.execute(
+            if web {
+                "INSERT OR IGNORE INTO web_sessions (session_id) VALUES (?1)"
+            } else {
+                "DELETE FROM web_sessions WHERE session_id = ?1"
+            },
+            [id],
+        )?;
+        Ok(id)
     }
 
     pub fn create_session(&mut self, data: &SessionData) -> Result<Id> {

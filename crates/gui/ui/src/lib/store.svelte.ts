@@ -1,4 +1,5 @@
 // Shared state of the window.
+import { closeQuestion } from "./closing";
 import { call, failure, type Id, type Session, type Tree, type Quick, type SavedCommand, type SyncRoot } from "./api";
 import { pool, type Target } from "./batch";
 import { noVpns, vpnOf, type Vpn, type VpnEntry, type Vpns } from "./vpn";
@@ -390,6 +391,15 @@ export function closePane(paneKey: number) {
   stopIfEmpty();
 }
 
+/** Closing asked for by the user: an open session is logged out only after a yes. */
+export async function askClose(paneKeys: number[]) {
+  const panes = app.tabs.flatMap((t) => t.panes).filter((p) => paneKeys.includes(p.key));
+  const open = panes.filter((p) => p.status === "open").map((p) => sessionOf(p)?.name ?? "?");
+  const question = closeQuestion(open);
+  if (question && !(await confirm("Close the session?", question, "Close"))) return;
+  for (const key of paneKeys) closePane(key);
+}
+
 /** Exchanges the places of two panes of the same tab, or brings one beside another. */
 export function placePane(paneKey: number, beside: number) {
   const from = tabOf(paneKey);
@@ -474,7 +484,7 @@ function removeTab(key: number) {
 
 export function closeTab(key: number) {
   const tab = app.tabs.find((t) => t.key === key);
-  for (const pane of [...(tab?.panes ?? [])]) closePane(pane.key);
+  void askClose((tab?.panes ?? []).map((pane) => pane.key));
 }
 
 export function cycleTab(step: number) {

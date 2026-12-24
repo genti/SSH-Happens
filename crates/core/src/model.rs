@@ -9,6 +9,8 @@ pub type Id = i64;
 pub enum Protocol {
     Ssh,
     Rdp,
+    /// A web page; the address is in [`SessionData::host`].
+    Web,
 }
 
 impl Protocol {
@@ -16,6 +18,7 @@ impl Protocol {
         match self {
             Self::Ssh => 22,
             Self::Rdp => 3389,
+            Self::Web => 443,
         }
     }
 
@@ -23,6 +26,7 @@ impl Protocol {
         match self {
             Self::Ssh => "ssh",
             Self::Rdp => "rdp",
+            Self::Web => "web",
         }
     }
 
@@ -30,6 +34,7 @@ impl Protocol {
         match s.trim().to_ascii_lowercase().as_str() {
             "ssh" => Some(Self::Ssh),
             "rdp" => Some(Self::Rdp),
+            "web" => Some(Self::Web),
             _ => None,
         }
     }

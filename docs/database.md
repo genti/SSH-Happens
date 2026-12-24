@@ -15,6 +15,23 @@ Remote Sessions Manager (il vecchio nome) continua a usare i file che ha già.
 - Se all'avvio il file scelto non si trova (share non montato) l'applicazione lo segnala e non ne
   crea uno vuoto.
 
+## Copia remota (più computer, cartella OpenCloud)
+
+È il modo consigliato se la cartella è sincronizzata da un client (OpenCloud, Nextcloud…): si
+lavora sul database locale e la copia nella cartella si legge e scrive solo a comando.
+
+- GUI: File › Database › Remote copy…, poi «Sync with remote copy».
+- TUI: `sshh --remote /percorso/cartella`, poi `sshh --sync [--keep local|remote]`.
+- Se è cambiato un solo lato, il sync va in quella direzione. Se sono cambiati entrambi non tocca
+  nulla e si sceglie quale tenere: **le due copie non vengono unite**.
+- Ciò che viene sostituito resta accanto, con `.previous` in coda al nome (una sola versione).
+- Serve una master password: la copia porta un sigillo fatto con la chiave del vault e si accetta
+  solo se è integro. Su un altro computer si chiede la master password di chi l'ha inviata. Chi può
+  scrivere la cartella non può alterarla, ma può rimettere una versione vecchia.
+- Viaggia tutto il database, profili e password compresi (cifrati con la master password; nomi,
+  host, utenti e note in chiaro). Le chiavi lette da file viaggiano solo come percorso.
+- Aspetta che il client abbia finito di sincronizzare prima e dopo il comando.
+
 ## Uso da più computer: cosa sapere
 - La master password è una sola: chi la conosce legge tutte le password. Cambiarla vale per tutti.
 - Sullo share restano in chiaro nomi, host, utenti, note e identità dei server; limita l'accesso

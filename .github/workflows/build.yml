@@ -79,6 +79,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      # For CHANGELOG.md; first, because it empties the folder.
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: out
@@ -86,15 +88,16 @@ jobs:
       - run: |
           version=${GITHUB_REF_NAME#v}
           mkdir release
-          cp out/*/deb/*.deb "release/ssh-happens_${version}_amd64.deb"
-          cp out/*/appimage/*.AppImage "release/ssh-happens_${version}_amd64.AppImage"
-          cp out/*/nsis/*.exe "release/ssh-happens_${version}_x64-setup.exe"
-          cp out/*/dmg/*.dmg "release/ssh-happens_${version}.dmg"
+          cp out/*/bundle/deb/*.deb "release/ssh-happens_${version}_amd64.deb"
+          cp out/*/bundle/appimage/*.AppImage "release/ssh-happens_${version}_amd64.AppImage"
+          cp out/*/bundle/nsis/*.exe "release/ssh-happens_${version}_x64-setup.exe"
+          cp out/*/bundle/dmg/*.dmg "release/ssh-happens_${version}.dmg"
           cp out/ssh-happens-Linux/sshh release/sshh-linux-amd64
           cp out/ssh-happens-macOS/sshh release/sshh-macos
           cp out/ssh-happens-Windows/sshh.exe release/sshh.exe
           (cd release && sha256sum -- * > ../SHA256SUMS)
+          ./scripts/release-notes.sh "$version" > notes.md
           gh release create "$GITHUB_REF_NAME" release/* SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --draft --generate-notes
+            --repo "$GITHUB_REPOSITORY" --draft --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}

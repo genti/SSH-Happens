@@ -57,6 +57,7 @@ while i<len(a):
     elif c=="move": move(int(a[i+1]),int(a[i+2])); time.sleep(0.2); move(int(a[i+1])+1,int(a[i+2])); i+=3
     elif c=="click": click(int(a[i+1]),int(a[i+2])); i+=3
     elif c=="rclick": click(int(a[i+1]),int(a[i+2]),3); i+=3
+    elif c=="mclick": click(int(a[i+1]),int(a[i+2]),2); i+=3
     elif c=="dbl": click(int(a[i+1]),int(a[i+2])); click(int(a[i+1]),int(a[i+2])); i+=3
     elif c=="drag":
         x1,y1,x2,y2=map(int,a[i+1:i+5]); move(x1,y1); button(1,1)

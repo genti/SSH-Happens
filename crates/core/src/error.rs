@@ -17,6 +17,10 @@ pub enum Error {
     WrongPassword,
     #[error("encrypted data is invalid or has been altered")]
     Corrupted,
+    #[error("the remote copy belongs to another vault: give its master password")]
+    CopyPassword,
+    #[error("the remote copy was altered, or made by something else: it was not taken")]
+    Tampered,
     #[error("encryption error")]
     Crypto,
     #[error("{0} not found")]

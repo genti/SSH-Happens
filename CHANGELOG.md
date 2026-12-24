@@ -1,190 +1,178 @@
 # Changelog
 
-Versioni secondo [SemVer](https://semver.org/lang/it/). Finché è 0.x: nuove funzioni alzano il
-secondo numero, sole correzioni il terzo. Si rilascia con `./scripts/release.sh X.Y.Z`.
+Versions follow [SemVer](https://semver.org/). While at 0.x, new features raise the second number
+and fixes alone raise the third. Releases are made with `./scripts/release.sh X.Y.Z`; the section
+of a version is also the text of its GitHub release.
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-24
+
+### Added
+- Web sessions: an `http` or `https` address opens inside the pane. Certificates that cannot be verified are accepted by fingerprint and blocked if they change; cookies and logins are forgotten on closing (Linux; no automatic login yet). Buttons on the pane copy the saved user name and password, to paste in the page.
+- Remote copy of the database (connections and profiles) in a folder of your choice, for instance an OpenCloud one: File › Database › Remote copy… and “Sync with remote copy”; in the TUI `sshh --remote <folder>` and `sshh --sync`. You always work on the local database; if both copies changed you choose which one to keep, and the other stays beside it as `.previous`.
+- Text selected in a terminal can be pasted with the middle button, there and in other applications (Linux). Programs that use the mouse get the click; Shift pastes anyway.
+
+### Changed
+- Changelog in English; GitHub releases show the section of their version.
+- Closing by hand a session that is still logged in (the × of a tab or pane, Ctrl+Shift+W) asks first.
+- A pane closes by itself when you log out of its session; if the connection is lost it stays, with the reason.
+
+### Security
+- A new jump host brought by sync on an existing session now asks for confirmation.
+- VPN commands run only after this computer has agreed to them, once for each command: a database that comes from someone else cannot choose what runs here. Profiles you already have ask once.
+- The SSH sync no longer writes through a link left beside the shared file on the server.
+- Remote copy: a copy is taken only if it carries the seal of your vault, so whoever can write the folder cannot change hosts, keys or commands. It needs a master password, and on another computer it asks for the one of the sender. It no longer writes through a link left in place of `.previous`.
+- A web session whose address was changed by sync asks for confirmation before loading it.
+
+### Fixed
+- Errors of the SSH sync no longer start with an Italian word.
+
 ## 0.17.0 - 2026-12-24
 
-### Cambiato
-- I pacchetti e `--update` passano dalle Releases di GitHub.
-- L'app si chiama **SSH Happens**: pacchetto `ssh-happens`, comandi `ssh-happens` (GUI) e `sshh` (TUI). Il database che c'è già resta dov'è e continua a essere usato. `rsm --update` non vede il nuovo pacchetto: la prima volta va installato a mano, e sostituisce il vecchio.
-- La frase in cima alla pagina iniziale cambia ogni 8 secondi.
-- README in inglese.
-- In cima alla colonna di sinistra, al posto del cerca azioni (ancora su Ctrl+Shift+P e nel menu Help), c'è il pulsante che la nasconde; lo stesso, accanto alle schede, la riapre.
-- L'applicazione è in inglese: GUI, TUI, guida, messaggi e `--update`.
-- Le verifiche di porta nel menu di una sessione sono raccolte in «Telnet» (From localhost, From this host).
+### Changed
+- Packages and `--update` now come from GitHub Releases.
+- The application is now called **SSH Happens**: package `ssh-happens`, commands `ssh-happens` (GUI) and `sshh` (TUI). The database you already have stays where it is and remains in use. `rsm --update` does not see the new package: install it by hand the first time, and it replaces the old one.
+- The line at the top of the home page changes every 8 seconds.
+- README in English.
+- The top of the left column has a button that hides it, in place of the action search (still on Ctrl+Shift+P and in the Help menu); the same button, beside the tabs, brings it back.
+- The application is in English: GUI, TUI, guide, messages and `--update`.
+- The port checks in the menu of a session are grouped under “Telnet” (From localhost, From this host).
 
-### Corretto
-- Tradotti i testi rimasti in italiano: voci «Connect» della palette, riepilogo dell'anteprima CSV, errori del file di sincronizzazione e dell'export CSV.
-- Riordinare i terminali trascinandoli non stravolge più la griglia: sul titolo di un altro, o con
-  tre o più nella stessa scheda, i due si scambiano di posto.
+### Fixed
+- Translated the texts still in Italian: the “Connect” entries of the palette, the summary of the CSV preview, the errors of the sync file and of the CSV export.
+- Dragging terminals to reorder them no longer scrambles the grid: dropped on the title of another, or with three or more in the same tab, the two swap places.
 
 ## 0.16.0 - 2026-12-23
 
-### Aggiunto
-- Appunti nel desktop remoto dentro l'app: testo, immagini e file. Ciò che copi sul PC parte solo
-  quando lo incolli di là; i file copiati di là arrivano subito in una cartella temporanea (al
-  massimo 500 MB e 1000 voci).
+### Added
+- Clipboard in the in-app remote desktop: text, images and files. What you copy on your computer leaves only when you paste it over there; files copied over there arrive at once in a temporary folder (at most 500 MB and 1000 entries).
 
-### Cambiato
-- Su Linux le sessioni RDP si aprono dentro l'app. La finestra esterna di FreeRDP resta nel menu
-  della sessione.
-- «Available» su una cartella verifica solo gli host che contiene direttamente: le sottocartelle
-  restano chiuse.
-- Pagina iniziale su due colonne: a destra le tre azioni, in verticale; a sinistra il titolo,
-  i dettagli dell'host scelto nell'elenco (indirizzo, porta, utente, password da copiare senza
-  mostrarla) e le preferite.
+### Changed
+- On Linux, RDP sessions open inside the app. The external FreeRDP window stays in the session menu.
+- “Available” on a folder checks only the hosts directly in it: subfolders stay closed.
+- Home page in two columns: the three actions on the right; on the left the title, the details of the host picked in the list (address, port, user, password to copy without showing it) and the favorites.
 
 ## 0.15.0 - 2026-12-23
 
-### Aggiunto
-- Profili VPN (FortiGate, SonicWall, NetworkManager, WireGuard, comando personalizzato) da
-  assegnare a cartelle o sessioni: aprendo un host non raggiungibile si avvia il client in un
-  terminale, dove si inseriscono i codici, e poi la sessione si apre.
-- `rsm --update` e `rsm-gui --update`: scaricano l'ultima versione pubblicata, ne controllano
-  l'impronta e la installano con `apt` (Debian e derivate, amd64).
+### Added
+- VPN profiles (FortiGate, SonicWall, NetworkManager, WireGuard, custom command) to assign to folders or sessions: opening an unreachable host starts the client in a terminal, where codes are typed, and then the session opens.
+- `rsm --update` and `rsm-gui --update`: download the latest published version, check its checksum and install it with `apt` (Debian and derivatives, amd64).
 
-### Cambiato
-- Etichette coerenti: i pulsanti di conferma dicono cosa faranno; «Profilo di accesso» e «Profilo
-  VPN»; «Comandi salvati» distinto da «Cerca un'azione»; anche più sessioni selezionate si spostano
-  dal menu.
+### Changed
+- Consistent labels: confirmation buttons say what they will do; “Login profile” and “VPN profile”; “Saved commands” distinct from “Find an action”; several selected sessions can also be moved from the menu.
 
 ## 0.14.0 - 2026-12-22
 
-### Aggiunto
-- Trascinando una delle sessioni selezionate si spostano tutte.
-- «Available» su una cartella, sulle sessioni selezionate o su tutti: pallino accanto a ogni host,
-  grigio finché non è verificato, poi verde o rosso.
-- Risultati dei comandi su più host incolonnati.
-- Comandi salvati: configurati in Strumenti, eseguiti su un host SSH dall'elenco, mostrando solo
-  l'output.
-- Lo stesso comando su tutti gli host SSH di una cartella o su quelli selezionati, con un esito per
-  host, filtro dei problemi, raggruppamento delle risposte uguali e copia del resoconto.
+### Added
+- Dragging one of the selected sessions moves them all.
+- “Available” on a folder, on the selected sessions or on all: a dot beside each host, grey until checked, then green or red.
+- Results of commands on several hosts in columns.
+- Saved commands: set up in Tools, run on an SSH host from the list, showing only the output.
+- The same command on all the SSH hosts of a folder or on the selected ones, with one outcome per host, a filter for problems, grouping of equal answers and copy of the report.
 
 ## 0.13.0 - 2026-12-22
 
-### Aggiunto
-- Verifica porte e ping, da questo PC o da un host SSH verso un host dell'elenco o scritto a mano,
-  senza aprire shell.
+### Added
+- Port check and ping, from this computer or from an SSH host to a host in the list or typed by hand, without opening a shell.
 
 ## 0.12.0 - 2026-12-22
 
-### Aggiunto
-- Cartelle condivise: una cartella principale si sincronizza, nei due sensi, con un file su un
-  server SSH. Le utenze restano locali, salvo i profili scelti per la condivisione, con le
-  password cifrate da una passphrase di gruppo.
+### Added
+- Shared folders: a top folder syncs, both ways, with a file on an SSH server. Logins stay local, except the profiles chosen for sharing, with passwords encrypted by a group passphrase.
 
-### Modificato
-- Interfaccia ridisegnata: icone al posto delle emoji, nuovi temi chiaro e scuro, barra laterale,
-  schede e finestre di dialogo più leggibili.
-- Schermata iniziale con le azioni principali e le sessioni preferite.
-- Finestre piccole: chiusura dei riquadri e «Interrompi» del broadcast restano sempre visibili, i
-  pulsanti dei moduli lunghi non scorrono via.
+### Changed
+- Redesigned interface: icons in place of emoji, new light and dark themes, more readable sidebar, tabs and dialogs.
+- Start screen with the main actions and the favorite sessions.
+- Small windows: closing panes and “Stop” for broadcast are always visible, buttons of long forms do not scroll away.
 
 ## 0.11.0 - 2026-12-22
 
-### Aggiunto
-- Aiuto › Guida…: le funzioni e le scorciatoie spiegate dentro l'applicazione.
+### Added
+- Help › User guide…: features and shortcuts explained inside the application.
 
 ## 0.10.0 - 2026-12-22
 
-### Aggiunto
-- Strumenti › KeePass…: sfoglia un file `.kdbx` per gruppi, cerca, copia utente o password (gli
-  appunti si svuotano da soli). Solo lettura; il file si richiude al blocco.
+### Added
+- Tools › KeePass…: browse a `.kdbx` file by group, search, copy user name or password (the clipboard empties itself). Read only; the file is closed again on lock.
 
 ## 0.9.0 - 2026-12-22
 
-### Aggiunto
-- Connessione veloce (Ctrl+Shift+K o ⚡): IP e protocollo, senza salvare la sessione.
-- Icone nell'elenco per cartelle, sessioni SSH e RDP (file in `crates/gui/ui/public/icons/`).
-- **In prova:** desktop RDP dentro un riquadro (tasto destro su una sessione RDP › "Apri nel
-  riquadro"). Schermo, mouse e tastiera; senza appunti né Kerberos. "Connetti" usa ancora il
-  client esterno.
+### Added
+- Quick connection (Ctrl+Shift+K or ⚡): IP and protocol, without saving the session.
+- Icons in the list for folders, SSH and RDP sessions (files in `crates/gui/ui/public/icons/`).
+- **Experimental:** RDP desktop inside a pane (right-click an RDP session › “Open in pane”). Screen, mouse and keyboard; no clipboard or Kerberos. “Connect” still uses the external client.
 
 ## 0.8.0 - 2026-12-22
 
-### Cambiato
-- Con il broadcast attivo si colorano anche le schede in alto che contengono shell che ricevono.
+### Added
+- Terminals side by side by dragging: a title (or tab) dropped on the edge of a terminal puts it on that side, in the middle swaps the two. A preview shows where it will end up.
 
-### Aggiunto
-- Terminali affiancati col trascinamento: il titolo (o la scheda) rilasciato sul bordo di un
-  terminale lo mette da quel lato, al centro scambia i due. Un'anteprima mostra dove finirà.
+### Changed
+- With broadcast on, the tabs holding receiving shells are colored too.
 
 ## 0.7.0 - 2026-12-22
 
-### Aggiunto
-- Modifica di più sessioni insieme (GUI): Ctrl+clic e Shift+clic nell'elenco, oppure tasto
-  destro su una cartella. Credenziali, cartella, porta, jump host e tag; cambia solo ciò che si
-  compila, e se una sessione dà errore non ne cambia nessuna.
+### Added
+- Editing several sessions at once (GUI): Ctrl+click and Shift+click in the list, or right-click on a folder. Credentials, folder, port, jump host and tags; only what you fill in changes, and if one session fails none is changed.
 
 ## 0.6.1 - 2026-12-22
 
-### Cambiato
-- Con il broadcast attivo la barra del titolo di ogni shell che riceve diventa gialla (o del
-  colore del gruppo).
+### Changed
+- With broadcast on, the title bar of each receiving shell turns yellow (or the color of the group).
 
-### Corretto
-- Cursori propri dell'applicazione (mano, ridimensionamento, testo): non dipendono più dal tema
-  del sistema, che può non fornirli.
+### Fixed
+- The application's own cursors (hand, resize, text): they no longer depend on the system theme, which may not provide them.
 
 ## 0.6.0 - 2026-12-22
 
-### Cambiato
-- Broadcast: si scelgono le shell con 📡 nel titolo dei riquadri (o si avvia un gruppo) e ciò che
-  si digita in una arriva a tutte, senza passare da una barra. Una striscia in basso elenca chi
-  riceve e permette di interrompere. Ctrl+Shift+M avvia e interrompe.
-- La riga "un comando alla volta" resta nel menu Broadcast › Barra comandi.
+### Changed
+- Broadcast: pick the shells with 📡 in the pane titles (or start a group) and what you type in one reaches all of them, without going through a bar. A strip at the bottom lists the receivers and stops it. Ctrl+Shift+M starts and stops.
+- The “one command at a time” line stays in the Broadcast menu › Command bar.
 
 ## 0.5.0 - 2026-12-22
 
-### Aggiunto
-- Logo per cartella: tasto destro › Logo › Scegli immagine PNG. L'immagine viene ridotta a
-  64 pixel e salvata nel database (anche su share, backup e copie della cartella).
+### Added
+- Folder logo: right-click › Logo › choose a PNG image. It is reduced to 64 pixels and saved in the database (on shares, backups and copies of the folder too).
 
-### Cambiato
-- Su pulsanti ed elenco resta la freccia, come nelle applicazioni desktop: con alcuni temi dei
-  cursori la manina mancava e il terminale si riempiva di "Unable to load pointer".
+### Changed
+- Buttons and the list keep the arrow pointer, as in desktop applications: with some cursor themes the hand was missing and the terminal filled with “Unable to load pointer”.
 
 ## 0.4.0 - 2026-12-22
 
-### Aggiunto
-- Barra dei menu con sezioni e sottomenu (File, Sessione, Visualizza, Broadcast, Strumenti, Aiuto).
+### Added
+- Menu bar with sections and submenus (File, Session, View, Broadcast, Tools, Help).
 
-### Cambiato
-- Palette dei comandi e menu col tasto destro seguono gli stessi raggruppamenti.
+### Changed
+- Command palette and right-click menus follow the same grouping.
 
-### Corretto
-- Il tasto destro nelle aree vuote apriva il menu del browser con "Reload", che avrebbe chiuso
-  tutte le sessioni.
+### Fixed
+- Right-clicking empty areas opened the browser menu with “Reload”, which would have closed all sessions.
 
 ## 0.3.0 - 2026-12-22
 
-### Aggiunto
-- Posizione del database a scelta, anche su uno share (`docs/database.md`).
+### Added
+- Database location of your choice, a share too (`docs/database.md`).
 
-### Corretto
-- "Importa CSV" con un export di Remote Desktop Manager fondeva le cartelle e importava tutto
-  come SSH. Le cartelle create male vanno eliminate prima di reimportare.
-- La GUI usciva senza messaggio se il database non si apriva.
+### Fixed
+- “Import CSV” with a Remote Desktop Manager export merged the folders and imported everything as SSH. Wrongly created folders must be deleted before importing again.
+- The GUI quit without a message if the database could not be opened.
 
 ## 0.2.0 - 2026-12-22
 
-### Aggiunto
-- Duplicazione delle sessioni attive: riquadro (Ctrl+Shift+T) o scheda intera.
-- Gruppi broadcast: comando inviato a più shell insieme, o scrittura in diretta (Ctrl+Shift+M).
-- Disposizioni (griglia, colonne, righe, principale), separatori trascinabili, spostamento dei
-  riquadri tra schede, ingrandimento, riunione di tutte le shell.
-- Splash screen, logo provvisorio, numero di versione nell'interfaccia.
-- Trasferimento file SFTP in GUI e TUI.
-- Import da Remote Desktop Manager e backup completo del database.
+### Added
+- Duplication of active sessions: a pane (Ctrl+Shift+T) or a whole tab.
+- Broadcast groups: a command sent to several shells at once, or live typing (Ctrl+Shift+M).
+- Layouts (grid, columns, rows, main), draggable separators, moving panes between tabs, zoom, gathering all shells.
+- Splash screen, provisional logo, version number in the interface.
+- SFTP file transfer in GUI and TUI.
+- Import from Remote Desktop Manager and full database backup.
 
-### Cambiato
-- Tema rivisto per contrasto e leggibilità; testo del terminale ridimensionabile.
+### Changed
+- Theme revised for contrast and readability; terminal text can be resized.
 
-### Corretto
-- Problemi alti e medi dell'audit (`docs/AUDIT.md`).
+### Fixed
+- High and medium findings of the audit (`docs/AUDIT.md`).
 
 ## 0.1.0 - 2026-12-22
-Prima versione: sessioni SSH e RDP, vault, cartelle e profili, CSV, KeePass in lettura, GUI e TUI.
+First version: SSH and RDP sessions, vault, folders and profiles, CSV, read-only KeePass, GUI and TUI.

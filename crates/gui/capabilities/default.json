@@ -1,7 +1,7 @@
 {
   "identifier": "default",
   "description": "Main window permissions: events and file picking.",
-  "windows": ["main"],
+  "webviews": ["main"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

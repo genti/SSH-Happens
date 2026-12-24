@@ -8,6 +8,8 @@ use crate::{Database, Result};
 pub enum HostKind {
     Ssh,
     Rdp,
+    /// Certificate of a web page.
+    Web,
 }
 
 impl HostKind {
@@ -15,6 +17,7 @@ impl HostKind {
         match self {
             Self::Ssh => "ssh",
             Self::Rdp => "rdp",
+            Self::Web => "web",
         }
     }
 }

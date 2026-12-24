@@ -190,10 +190,14 @@ impl App {
             Field::choice(
                 "protocol",
                 "Protocol",
-                vec!["ssh".into(), "rdp".into()],
-                usize::from(data.protocol == Protocol::Rdp),
+                vec!["ssh".into(), "rdp".into(), "web".into()],
+                match data.protocol {
+                    Protocol::Ssh => 0,
+                    Protocol::Rdp => 1,
+                    Protocol::Web => 2,
+                },
             ),
-            Field::text("host", "Host", &data.host),
+            Field::text("host", "Host (web: https://…)", &data.host),
             Field::text("port", "Port (empty: default)", &port),
             Field::choice(
                 "folder",
@@ -492,10 +496,10 @@ impl App {
                 self.info("Master password changed");
             }
             Purpose::Session { id } => {
-                let protocol = if form.index("protocol") == 1 {
-                    Protocol::Rdp
-                } else {
-                    Protocol::Ssh
+                let protocol = match form.index("protocol") {
+                    1 => Protocol::Rdp,
+                    2 => Protocol::Web,
+                    _ => Protocol::Ssh,
                 };
                 let mut data = match id {
                     Some(id) => self.db().session(*id)?.data,

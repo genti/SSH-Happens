@@ -26,6 +26,43 @@ impl SystemClipboard {
     }
 }
 
+#[cfg(feature = "system-clipboard")]
+impl SystemClipboard {
+    /// Offers text selected on screen to the middle button, as Linux applications do.
+    /// Elsewhere there is no such selection and nothing happens.
+    pub fn set_primary(&mut self, text: &str) -> Result<(), arboard::Error> {
+        #[cfg(target_os = "linux")]
+        {
+            use arboard::{LinuxClipboardKind, SetExtLinux};
+            self.open()?
+                .set()
+                .clipboard(LinuxClipboardKind::Primary)
+                .text(text)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = text;
+            Ok(())
+        }
+    }
+
+    /// What is selected, here or in another application; `None` where there is no such thing.
+    pub fn primary(&mut self) -> Option<String> {
+        #[cfg(target_os = "linux")]
+        {
+            use arboard::{GetExtLinux, LinuxClipboardKind};
+            let board = self.open().ok()?;
+            board
+                .get()
+                .clipboard(LinuxClipboardKind::Primary)
+                .text()
+                .ok()
+        }
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+}
+
 /// What a remote desktop shares besides text.
 #[cfg(feature = "system-clipboard")]
 impl SystemClipboard {

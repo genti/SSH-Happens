@@ -97,8 +97,8 @@ test prima di correggerlo. A fine fase: riporta, poi fermati e aspetta conferma.
 
 ## Versioni
 
-La versione sta solo in `Cargo.toml`. Ogni modifica visibile va annotata in `CHANGELOG.md` sotto
-"Unreleased". Si rilascia con `./scripts/release.sh X.Y.Z`, che crea commit e tag `vX.Y.Z`.
+La versione sta solo in `Cargo.toml`. Ogni modifica visibile va annotata in `CHANGELOG.md` (in inglese) sotto
+"Unreleased": la sezione di una versione diventa il testo della sua release su GitHub. Si rilascia con `./scripts/release.sh X.Y.Z`, che crea commit e tag `vX.Y.Z`.
 Le strade sono due (skill `rilascio`), entrambe solo **con la conferma del proprietario**:
 
 - **registro privato** (quella di tutti i giorni): compilazione locale con `package.sh`, poi

@@ -90,6 +90,11 @@ impl Plan {
 
     pub fn prepare(db: &Database, session: Id, keepass: &[KeePassFile]) -> Result<Self> {
         let target = db.session(session)?.data;
+        if target.protocol == Protocol::Web {
+            return Err(Error::Other(
+                "web pages open in the application window (GUI)".into(),
+            ));
+        }
         let mut chain = vec![session];
         let mut next = target.jump_id;
         while let Some(id) = next {
@@ -197,13 +202,18 @@ fn auth(db: &Database, resolved: Option<&Resolved>) -> Result<Auth> {
     })
 }
 
-fn review(db: &Database, id: Id) -> Result<Error> {
+/// What to show before using a session that sync changed, as the error that asks for it.
+pub fn review(db: &Database, id: Id) -> Result<Error> {
     let data = db.session(id)?.data;
+    // The address of a web page already says its port.
+    let port = match data.protocol {
+        Protocol::Web => String::new(),
+        _ => format!(":{}", data.port),
+    };
     let mut message = format!(
-        "Sync changed where “{}” leads: now {}:{} ({})",
+        "Sync changed where “{}” leads: now {}{port} ({})",
         data.name,
         data.host,
-        data.port,
         data.protocol.as_str()
     );
     if let Some(jump) = data.jump_id {

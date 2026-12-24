@@ -11,6 +11,7 @@ mod exec;
 mod files;
 mod sync;
 mod vpn;
+mod web;
 
 use std::{
     sync::{Arc, Mutex},
@@ -47,6 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(State::new(Arc::new(Mutex::new(db)), unavailable))
+        .manage(web::Pending::default())
         .setup(|app| {
             let handle = app.handle().clone();
             // Auto-lock and clipboard cleaning must not depend on the web view.
@@ -84,6 +86,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             vpn::assign_vpn,
             vpn::vpn_reachable,
             vpn::vpn_start,
+            vpn::vpn_approve,
             vpn::vpn_password,
             exec::saved_commands,
             exec::save_command,
@@ -103,6 +106,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::database_info,
             commands::choose_database,
             commands::retry_database,
+            web::web_open,
+            web::web_place,
+            web::web_reload,
+            web::web_close,
+            web::web_trust,
+            commands::remote_file,
+            commands::set_remote,
+            commands::sync_remote,
             commands::import_rdm,
             commands::vault_state,
             commands::create_vault,
@@ -129,6 +140,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             commands::copy_password,
             commands::login,
             commands::copy_text,
+            commands::select_text,
+            commands::selected_text,
             commands::import_csv,
             commands::import_ssh_config,
             commands::export_csv,

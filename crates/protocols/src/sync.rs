@@ -22,7 +22,7 @@ const VERSIONS: u32 = 5;
 const STALE_LOCK: Duration = Duration::from_secs(10 * 60);
 
 fn failed(error: impl std::fmt::Display) -> Error {
-    Error::Other(format!("sincronizzazione: {error}"))
+    Error::Other(format!("sync: {error}"))
 }
 
 fn missing(error: &SftpError) -> bool {
@@ -118,7 +118,13 @@ async fn read(sftp: &SftpSession, path: &str) -> Result<Option<Vec<u8>>> {
 }
 
 async fn write(sftp: &SftpSession, path: &str, data: &[u8]) -> Result<()> {
-    let flags = OpenFlags::CREATE | OpenFlags::TRUNCATE | OpenFlags::WRITE;
+    // Created anew: a link left there by another user of the folder is not written through.
+    if let Err(e) = sftp.remove_file(path).await
+        && !missing(&e)
+    {
+        return Err(failed(e));
+    }
+    let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
     let mut file = sftp.open_with_flags(path, flags).await.map_err(failed)?;
     file.write_all(data).await.map_err(failed)?;
     file.shutdown().await.map_err(failed)
@@ -149,4 +155,14 @@ async fn replace(sftp: &SftpSession, path: &str, old: Option<&[u8]>, new: &[u8])
         write(sftp, &format!("{path}.1"), old).await?;
     }
     rename(sftp, &temp, path).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failures_are_announced_in_english() {
+        assert_eq!(failed("invalid path").to_string(), "sync: invalid path");
+    }
 }

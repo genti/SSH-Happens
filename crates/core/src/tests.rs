@@ -737,3 +737,52 @@ fn csv_write_error_is_in_english() {
     let error = db.export_csv(Broken, ExportPasswords::Exclude).unwrap_err();
     assert_eq!(error.to_string(), "I/O error: cannot write the CSV");
 }
+
+#[test]
+fn a_web_session_keeps_its_address_and_older_versions_still_read_the_database() {
+    let mut db = db();
+    let mut data = SessionData::new(
+        "panel",
+        Protocol::Web,
+        " https://nas.example.lan:8443/admin ",
+    );
+    data.port = 0;
+    let id = db.create_session(&data).unwrap();
+    let saved = db.session(id).unwrap().data;
+    assert_eq!(saved.protocol, Protocol::Web);
+    assert_eq!(saved.host, "https://nas.example.lan:8443/admin");
+    assert_eq!(saved.port, 8443);
+    assert_eq!(saved.endpoint(), ("nas.example.lan".to_owned(), 8443));
+    // Versions before this one know only "ssh" and "rdp": anything else stops them.
+    let stored: String = db
+        .conn
+        .query_row("SELECT protocol FROM sessions", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stored, "ssh");
+
+    let mut data = saved;
+    data.protocol = Protocol::Ssh;
+    data.host = "nas.example.lan".into();
+    data.port = 22;
+    db.update_session(id, &data).unwrap();
+    assert_eq!(db.session(id).unwrap().data.protocol, Protocol::Ssh);
+}
+
+#[test]
+fn addresses_that_are_not_web_pages_are_refused() {
+    let mut db = db();
+    for address in [
+        "nas.example.lan",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "https://user:secret@nas.example.lan/",
+        "http://tauri.localhost/",
+        "http://ipc.localhost/",
+    ] {
+        let data = SessionData::new("bad", Protocol::Web, address);
+        assert!(db.create_session(&data).is_err(), "{address}");
+    }
+    let data = SessionData::new("router", Protocol::Web, "http://192.168.1.1");
+    db.create_session(&data).unwrap();
+    assert_eq!(db.sessions().unwrap()[0].data.port, 80);
+}

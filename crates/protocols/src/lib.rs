@@ -24,7 +24,7 @@ use std::{
 use sshh_core::{Database, Id, Protocol, Secret};
 use tokio::sync::mpsc;
 
-pub use plan::{Auth, Hop, Plan};
+pub use plan::{Auth, Hop, Plan, review};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type SharedDb = Arc<Mutex<Database>>;
@@ -106,7 +106,8 @@ pub trait Connector: Send + Sync {
 
 pub fn connector(protocol: Protocol) -> Box<dyn Connector> {
     match protocol {
-        Protocol::Ssh => Box::new(ssh::SshConnector),
+        // A web page has no plan: `Plan` refuses to prepare one.
+        Protocol::Ssh | Protocol::Web => Box::new(ssh::SshConnector),
         Protocol::Rdp => Box::new(rdp::RdpConnector),
     }
 }

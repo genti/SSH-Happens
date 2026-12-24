@@ -6040,7 +6040,7 @@ dependencies = [
 
 [[package]]
 name = "sshh-core"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "arboard",
  "argon2",
@@ -6056,31 +6056,35 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "ssh2-config",
  "tempfile",
  "thiserror 2.0.21",
+ "url",
  "zeroize",
 ]
 
 [[package]]
 name = "sshh-gui"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "base64 0.22.1",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "sshh-core",
  "sshh-protocols",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tokio",
+ "webkit2gtk",
  "zeroize",
 ]
 
 [[package]]
 name = "sshh-protocols"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "ironrdp",
  "ironrdp-tokio",
@@ -6099,7 +6103,7 @@ dependencies = [
 
 [[package]]
 name = "sshh-tui"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "anyhow",
  "arboard",

@@ -14,6 +14,7 @@ use crate::{
     Session, SessionData, check_host,
     crypto::{KdfParams, Key},
     error::invalid,
+    sessions::check_address,
 };
 
 const SECRET_KINDS: [SecretKind; 3] = [
@@ -64,10 +65,14 @@ fn check(items: &Snapshot) -> Result<()> {
             return Err(invalid("the server holds an entry without a name"));
         }
         if let Content::Session {
-            host, port, tags, ..
+            protocol,
+            host,
+            port,
+            tags,
+            ..
         } = &item.content
         {
-            check_host(host)?;
+            check_address(*protocol, host)?;
             if *port == 0 || tags.iter().any(|t| t.contains(';')) {
                 return Err(invalid("the server holds an invalid session"));
             }
@@ -831,9 +836,12 @@ impl Database {
             let private = data
                 .jump_id
                 .filter(|j| !ids.sessions.values().any(|id| id == j));
-            review |= existing.is_some()
-                && private.is_none()
-                && data.jump_id != jump.as_ref().and_then(|j| ids.sessions.get(j).copied());
+            // Compared by shared id: a new hop has no local one until it is written.
+            let jumped = match before.get(*uid).map(|old| &old.content) {
+                Some(Content::Session { jump, .. }) => jump.as_ref(),
+                _ => None,
+            };
+            review |= existing.is_some() && private.is_none() && jumped != jump.as_ref();
             data.folder_id = Some(parent_of(item, &ids));
             data.name = name.clone();
             data.protocol = *protocol;
@@ -935,6 +943,15 @@ impl Database {
             params![kind, id, i64::try_from(at).unwrap_or(i64::MAX)],
         )?;
         Ok(())
+    }
+
+    /// The page a web session opens; `None` while a change brought by sync waits to be looked at.
+    pub fn web_address_to_open(&self, session: Id) -> Result<Option<String>> {
+        let data = self.session(session)?.data;
+        if data.protocol != crate::Protocol::Web {
+            return Err(invalid("not a web session"));
+        }
+        Ok((!self.needs_review(session)?).then_some(data.host))
     }
 
     /// Whether a synchronisation changed where this session leads since the user last agreed.

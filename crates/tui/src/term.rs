@@ -33,7 +33,7 @@ pub(crate) fn clean(text: &str) -> String {
     text.chars().filter(|c| !c.is_control()).collect()
 }
 
-fn prompt_secret(message: &str) -> Option<Secret> {
+pub(crate) fn prompt_secret(message: &str) -> Option<Secret> {
     rpassword::prompt_password(format!("{}: ", clean(message)))
         .ok()
         .filter(|p| !p.is_empty())

@@ -23,11 +23,14 @@ keepass = "0.18.9"
 nucleo-matcher = "0.3.1"
 rand = "0.10.5"
 roxmltree = "0.21"
-rusqlite = { version = "0.44.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled", "backup"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11.3"
 ssh2-config = "0.10.0"
+tempfile = "3"
 thiserror = "2.0.21"
+url = "2"
 zeroize = "1.9.2"
 
 [dev-dependencies]

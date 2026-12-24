@@ -73,6 +73,15 @@ Ultimo aggiornamento: 2026-12-24
 - Import RDM con voci di credenziali condivise (provato solo su file costruiti nei test).
 - Trasferimento file: "Carica cartella" e "Interrompi" dai pulsanti della GUI, file molto grandi,
   server diversi da OpenSSH.
+- Sessioni web: provate su Xvfb con pagine locali (certificato autofirmato), **mai con router o
+  NAS veri**, né su Windows e macOS (dove un certificato non valido non si può accettare
+  dall'app). Con la tastiera nella pagina le scorciatoie non funzionano. Manca l'accesso
+  automatico.
+- Audit di sicurezza del 2026-12-24 (opzione base, incompleto): corretti i 4 difetti alti e quello
+  delle sessioni web. **Restano aperte le altre segnalazioni** (medie e basse), da rivedere; il
+  report è fuori dal repository.
+- Copia remota del database: provata con cartelle locali, **mai con un client OpenCloud né con
+  due computer veri**.
 - `--update` dalle Releases di GitHub: da provare con una release pubblicata.
 
 - Riquadri e broadcast: con sessioni RDP nella stessa scheda, molte shell (decine) insieme,

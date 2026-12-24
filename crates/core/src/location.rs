@@ -128,7 +128,7 @@ impl Paths {
 }
 
 /// An existing file is used only if it already is one of our databases.
-fn check_is_ours(path: &Path) -> Result<()> {
+pub(crate) fn check_is_ours(path: &Path) -> Result<()> {
     let foreign = || invalid("the file exists and is not an SSH Happens database");
     let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|_| foreign())?;

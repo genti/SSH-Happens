@@ -113,7 +113,8 @@ pub struct Availability {
 /// has one; nothing is ever asked.
 #[tauri::command]
 pub async fn available(state: Managed<'_, Shared>, session_id: Id) -> Reply<Availability> {
-    let session = state.db().session(session_id)?.data;
+    let mut session = state.db().session(session_id)?.data;
+    (session.host, session.port) = session.endpoint();
     let (up, detail) = match session.jump_id {
         None => match check::alive(&session.host, session.port).await? {
             Alive::Ping => (true, "replies to ping".into()),

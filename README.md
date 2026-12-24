@@ -32,6 +32,7 @@ yet**. RDP is tested only against an xrdp server, not a real Windows one. Detail
 
 ## Features
 
+- Web sessions: a page (router, NAS, admin panel) opens in a pane beside the shells.
 - Several shells at once: resizable panes in a grid, duplication, broadcast groups (GUI only).
 - SSH and RDP sessions in nested folders, with tags, notes, favorites and fuzzy search.
 - Profiles (user, domain, password or key) inherited from folders, with overrides.
@@ -44,6 +45,7 @@ yet**. RDP is tested only against an xrdp server, not a real Windows one. Detail
 - Import from [Remote Desktop Manager](docs/rdm.md) with folders and credentials.
 - Full database backup.
 - Database in a folder of your choice, [on a network share](docs/database.md) too.
+- A copy of the whole database in a cloud folder (OpenCloud…), sent and received on request.
 - Folders shared between computers through a file on an SSH server.
 - VPN profiles that bring the VPN up when a host needs it.
 - KeePass, **read only**: file browser, and linking an entry to a session or profile.
@@ -128,6 +130,23 @@ Logins stay private, except the profiles you tick to share: their passwords trav
 a group passphrase. Sync runs at start-up and with “Sync now”; it is set up in the GUI only.
 Details: [`docs/adr/0004-sync.md`](docs/adr/0004-sync.md).
 
+**On several computers**: File › Database › Remote copy… picks a folder, for instance an OpenCloud
+one; “Sync with remote copy” then sends or receives the whole database, profiles and passwords
+included. You always work on the local database. If only one side changed, the sync goes that way;
+if both did, nothing is touched until you choose which to keep (they are **not merged**). A copy is
+sealed with your vault and an altered one is refused, so a master password is required. The
+copy you do not keep stays beside it as `.previous`. On a new computer, choose the folder and sync. Passwords are
+encrypted with the master password; names, hosts, users and notes are not.
+[Details](docs/database.md) (in Italian).
+
+**Web pages**: a session with protocol “Web page” opens its `http` or `https` address inside the
+pane. A certificate that cannot be verified (self-signed, say) is shown once, to accept by its
+fingerprint; if it changes, the page is blocked. The page cannot reach the application, and its
+cookies are forgotten when the pane closes. There is no automatic login yet: two buttons on the pane
+copy the saved user name and password, to paste in the page. While a menu or dialog
+is open the page is hidden, and with the keyboard inside it the application shortcuts do not work.
+Tried on Linux only. In the TUI web sessions can be edited but not opened.
+
 **Several sessions at once**: Ctrl+click or Shift+click in the list (Ctrl+Space and Shift+arrows
 from the keyboard), then right-click › “Edit N sessions…”; on a folder, “Edit all its sessions…”.
 Only what you fill in changes.
@@ -153,6 +172,9 @@ terminal.
 | H, I, X, R | import ssh config, import CSV, export CSV, import from RDM |
 | T, B | file transfer (`help` lists the commands), backup |
 | u, L, M, S, q | unlock, lock, master password, settings, quit |
+
+The remote copy works from the command line: `sshh --remote <folder>`, `sshh --sync`
+(`--keep local|remote` when both changed), `sshh --remote-off`.
 
 During an SSH session the terminal belongs to the server: close the shell to go back to the list.
 RDP from the TUI opens the graphical client; without a display you are told. Quick connection,
