@@ -1,0 +1,27 @@
+[package]
+name = "sshh-tui"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sshh"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+arboard = { version = "3.7.0", features = ["wayland-data-control"] }
+crossterm = "0.29.0"
+ratatui = "0.30.2"
+rpassword = "7.5.5"
+sshh-core = { path = "../core", features = ["system-clipboard"] }
+sshh-protocols = { path = "../protocols" }
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
+zeroize = "1.9.2"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.7", features = ["event", "stdio"] }

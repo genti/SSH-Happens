@@ -1,0 +1,273 @@
+/* Colours are checked against WCAG AA by lib/theme.test.ts. */
+:root {
+  --bg: #f5f6f9;
+  --terminal: #ffffff;
+  --panel: #ffffff;
+  --text: #111827;
+  --muted: #4b5567;
+  --border: #e2e6ee;
+  --control-border: #7a8496;
+  --accent: #2f55e0;
+  --accent-text: #ffffff;
+  --hover: #eef1f8;
+  --selected: #e1e8fd;
+  --success: #166534;
+  --warning: #92400e;
+  --danger: #b91c1c;
+  --radius: 8px;
+  --shadow: 0 12px 32px rgb(15 23 42 / 0.16), 0 2px 8px rgb(15 23 42 / 0.08);
+  color-scheme: light;
+  font-family: Inter, "Segoe UI", Ubuntu, Cantarell, system-ui, sans-serif;
+  font-size: 14px;
+}
+:root[data-theme="dark"] {
+  --bg: #0d111a;
+  --terminal: #0d111a;
+  --panel: #151b27;
+  --text: #eef2f8;
+  --muted: #a3aec2;
+  --border: #262f40;
+  --control-border: #66728a;
+  --accent: #3f63e6;
+  --hover: #1f2838;
+  --selected: #222f55;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  user-select: none;
+  line-height: 1.4;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 12px;
+  min-height: 32px;
+  transition:
+    background-color 0.1s,
+    border-color 0.1s;
+}
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+/* Buttons that are only their icon or label until pointed at. */
+button.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+button.square {
+  width: 32px;
+  padding: 0;
+  flex: none;
+}
+input,
+select,
+textarea {
+  background: var(--panel);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  min-height: 34px;
+  width: 100%;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+}
+select {
+  appearance: none;
+  padding-right: 30px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+input[type="checkbox"] {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+kbd {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 0.85em;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(8 12 22 / 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  animation: fade 0.12s ease-out;
+}
+.dialog {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+  width: min(560px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  box-shadow: var(--shadow);
+  animation: rise 0.14s ease-out;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+.dialog.danger {
+  border: 3px solid var(--danger);
+}
+.dialog h2 {
+  margin: 0 0 14px;
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+}
+.dialog p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+@media (max-width: 520px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+.with-button {
+  display: flex;
+  gap: 6px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+/* Long forms scroll; their buttons stay in view. */
+.dialog > .actions:last-child {
+  position: sticky;
+  bottom: -22px;
+  margin-bottom: -22px;
+  padding: 12px 0 22px;
+  background: var(--panel);
+}
+.error {
+  color: var(--danger);
+  white-space: pre-wrap;
+}
+
+/* Cursors of our own (scripts/cursors.py): system themes may lack some, which then neither
+   show nor stop GTK from complaining. The last keyword is only used if the image is missing. */
+:root {
+  /* On every broadcast colour (lib/broadcast.ts), in both themes. */
+  --live-text: #0f172a;
+  --cursor-pointer: url("/cursors/pointer.png") 12 4, default;
+  --cursor-grab: url("/cursors/grab.png") 16 14, default;
+  --cursor-col-resize: url("/cursors/col-resize.png") 16 16, default;
+  --cursor-row-resize: url("/cursors/row-resize.png") 16 16, default;
+  --cursor-text: url("/cursors/text.png") 16 16, default;
+}
+body {
+  cursor: default;
+}
+button:not(:disabled),
+select,
+input[type="checkbox"],
+input[type="radio"],
+[role="treeitem"] {
+  cursor: var(--cursor-pointer);
+}
+input:not([type="checkbox"], [type="radio"]),
+textarea,
+:root .xterm:not(.enable-mouse-events) {
+  cursor: var(--cursor-text);
+}
+:root .xterm .xterm-cursor-pointer,
+:root .xterm.xterm-cursor-pointer {
+  cursor: var(--cursor-pointer);
+}
+
+/* Where a terminal dragged by its title would go. */
+[data-drop] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}

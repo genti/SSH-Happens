@@ -1,0 +1,100 @@
+name: build
+
+on:
+  push:
+    branches: [develop, main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo install cargo-audit --locked
+      - run: ./scripts/check.sh
+
+  package:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            bundles: deb,appimage
+          - os: windows-latest
+            bundles: nsis
+          - os: macos-latest
+            bundles: dmg
+    runs-on: ${{ matrix.os }}
+    env:
+      # Lets the crypto library build on Windows without installing NASM.
+      AWS_LC_SYS_PREBUILT_NASM: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - if: runner.os == 'Linux'
+        run: ./scripts/package.sh
+      - if: runner.os != 'Linux'
+        working-directory: crates/gui/ui
+        run: |
+          npm ci
+          npm run tauri -- build --bundles ${{ matrix.bundles }}
+      - if: runner.os != 'Linux'
+        run: cargo build --release --locked -p sshh-tui
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ssh-happens-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/dmg/*.dmg
+            target/release/sshh
+            target/release/sshh.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+      # Names without spaces, one per system, and the checksum list that --update reads.
+      - run: |
+          version=${GITHUB_REF_NAME#v}
+          mkdir release
+          cp out/*/deb/*.deb "release/ssh-happens_${version}_amd64.deb"
+          cp out/*/appimage/*.AppImage "release/ssh-happens_${version}_amd64.AppImage"
+          cp out/*/nsis/*.exe "release/ssh-happens_${version}_x64-setup.exe"
+          cp out/*/dmg/*.dmg "release/ssh-happens_${version}.dmg"
+          cp out/ssh-happens-Linux/sshh release/sshh-linux-amd64
+          cp out/ssh-happens-macOS/sshh release/sshh-macos
+          cp out/ssh-happens-Windows/sshh.exe release/sshh.exe
+          (cd release && sha256sum -- * > ../SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" release/* SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --draft --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

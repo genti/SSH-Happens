@@ -1,0 +1,51 @@
+# Build output
+/target/
+node_modules/
+dist/
+build/
+.svelte-kit/
+*.tsbuildinfo
+
+# Packages and installers
+*.deb
+*.rpm
+*.AppImage
+*.dmg
+*.msi
+*.exe
+
+# Secrets and credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*-token
+*.token
+
+# User data: databases, vaults and exports may hold passwords
+*.sqlite*
+*.db
+*.kdbx
+*.keyx
+*.rdm
+*.csv
+
+# Logs and temporary files
+*.log
+*.tmp
+*.part
+*.swp
+*~
+
+# Editors and systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local agent settings
+.claude/settings.local.json

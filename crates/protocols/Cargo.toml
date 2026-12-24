@@ -1,0 +1,28 @@
+[package]
+name = "sshh-protocols"
+edition.workspace = true
+version.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ironrdp = { version = "0.19", features = ["connector", "session", "graphics", "input", "pdu", "cliprdr"] }
+ironrdp-tokio = "0.14.0"
+portable-pty = "0.9.0"
+sshh-core = { path = "../core" }
+russh = "0.66.2"
+russh-sftp = "4.0"
+sha2 = "0.11.3"
+tempfile = "3"
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["fs", "rt-multi-thread", "macros", "net", "io-util", "sync", "time", "process"] }
+tokio-rustls = "0.26.6"
+x509-cert = "0.3"
+zeroize = "1.9.2"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.0", features = ["fs", "macros", "rt-multi-thread", "time", "net", "io-util"] }

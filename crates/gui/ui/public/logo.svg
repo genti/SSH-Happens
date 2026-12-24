@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Logo provvisorio: sostituire questo file e lanciare scripts/logo.sh -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#1d4ed8"/>
+  <path d="M232 344 L424 512 L232 680" fill="none" stroke="#ffffff" stroke-width="88" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M520 680 H792" stroke="#ffffff" stroke-width="88" stroke-linecap="round"/>
+  <circle cx="744" cy="312" r="72" fill="#4ade80"/>
+  <circle cx="560" cy="312" r="44" fill="#93c5fd"/>
+  <path d="M604 312 H672" stroke="#93c5fd" stroke-width="28"/>
+</svg>

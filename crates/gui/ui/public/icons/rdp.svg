@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <rect x="1" y="3" width="22" height="15" rx="2" fill="#2563eb" stroke="#bfdbfe"/>
+  <path d="M9 18h6l1 3H8z" fill="#64748b"/>
+  <text x="12" y="14" text-anchor="middle" font-family="sans-serif" font-size="8.500" font-weight="bold" fill="#fff">RDP</text>
+</svg>

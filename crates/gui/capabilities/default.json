@@ -1,0 +1,11 @@
+{
+  "identifier": "default",
+  "description": "Main window permissions: events and file picking.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "dialog:allow-open",
+    "dialog:allow-save"
+  ]
+}
