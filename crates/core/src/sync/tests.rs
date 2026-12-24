@@ -409,3 +409,20 @@ fn a_profile_shared_later_reaches_those_already_synchronised() {
     a.sync(&mut server);
     assert_eq!(password_of(&a, "server").0, "oper");
 }
+
+#[test]
+fn server_file_errors_are_in_english() {
+    let mut pc = Pc::new();
+    let mut error = |remote: &[u8]| match pc.merge(Some(remote)) {
+        Ok(_) => panic!("the file must be rejected"),
+        Err(e) => e.to_string(),
+    };
+    assert_eq!(
+        error(b"not json"),
+        "the file on the server is not a valid connection archive"
+    );
+    assert_eq!(
+        error(br#"{"format":99,"items":{}}"#),
+        "archive created by a different version: update the application"
+    );
+}

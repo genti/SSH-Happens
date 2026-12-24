@@ -717,3 +717,23 @@ fn many_sessions_change_together_or_not_at_all() {
     assert!(db.update_sessions(&[a, 9999], &port).is_err());
     assert_eq!(db.session(a).unwrap().data.port, 2222);
 }
+
+#[test]
+fn csv_write_error_is_in_english() {
+    struct Broken;
+    impl std::io::Write for Broken {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("disk full"))
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut db = db();
+    let mut data = SessionData::new("big", Protocol::Ssh, "h1");
+    // Larger than the CSV buffer, so the failure surfaces while writing the row.
+    data.notes = "x".repeat(20_000);
+    db.create_session(&data).unwrap();
+    let error = db.export_csv(Broken, ExportPasswords::Exclude).unwrap_err();
+    assert_eq!(error.to_string(), "I/O error: cannot write the CSV");
+}

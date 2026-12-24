@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+# Refuses to send .claude to GitHub. Install: cp scripts/hooks/pre-push .git/hooks/
+case $2 in *github.com*) ;; *) exit 0 ;; esac
+while read -r _ sha _ _; do
+    case $sha in *[!0]*) ;; *) continue ;; esac
+    if [ -n "$(git ls-tree --name-only "$sha" -- .claude)" ]; then
+        echo "pre-push: .claude must not reach GitHub; use scripts/publish-github.sh" >&2
+        exit 1
+    fi
+done

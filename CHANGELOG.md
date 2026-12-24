@@ -15,6 +15,7 @@ secondo numero, sole correzioni il terzo. Si rilascia con `./scripts/release.sh 
 - Le verifiche di porta nel menu di una sessione sono raccolte in «Telnet» (From localhost, From this host).
 
 ### Corretto
+- Tradotti i testi rimasti in italiano: voci «Connect» della palette, riepilogo dell'anteprima CSV, errori del file di sincronizzazione e dell'export CSV.
 - Riordinare i terminali trascinandoli non stravolge più la griglia: sul titolo di un altro, o con
   tre o più nella stessa scheda, i due si scambiano di posto.
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { focus } from "./lib/focus";
   import { call, type Id } from "./lib/api";
+  import { connectLabel } from "./lib/labels";
   import type { Command } from "./lib/menu";
   import { app, openSession } from "./lib/store.svelte";
 
@@ -22,7 +23,7 @@
     const sessions = new Map(app.tree.sessions.map((s) => [s.id, s]));
     const connect = ids.slice(0, 30).flatMap((id): Command[] => {
       const s = sessions.get(id);
-      return s ? [{ name: `Connetti: ${s.name}`, keys: s.host, run: () => openSession(s) }] : [];
+      return s ? [{ name: connectLabel(s.name), keys: s.host, run: () => openSession(s) }] : [];
     });
     return [...connect, ...commands.filter((c) => c.name.toLowerCase().includes(needle))];
   });

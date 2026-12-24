@@ -73,10 +73,10 @@ struct RemoteFile {
 
 fn decode(data: &[u8]) -> Result<Remote> {
     let file: RemoteFile = serde_json::from_slice(data)
-        .map_err(|_| invalid("il file sul server non è un archivio di connessioni valido"))?;
+        .map_err(|_| invalid("the file on the server is not a valid connection archive"))?;
     if file.format == 0 || file.format > FORMAT {
         return Err(invalid(
-            "archivio creato da una versione diversa: aggiorna l'applicazione",
+            "archive created by a different version: update the application",
         ));
     }
     Ok(Remote {

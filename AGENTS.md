@@ -87,6 +87,9 @@ test prima di correggerlo. A fine fase: riporta, poi fermati e aspetta conferma.
   dell'app si compilano in locale solo su richiesta.
 - Se il proprietario chiede un branch dedicato per una funzione, si lavora e si fa push lì finché non l'ha provata.
 - Mai push su `main`, mai force push, mai segreti nel repo.
+- `.claude/` va su `origin` ma **non su GitHub**: là si invia solo con
+  `./scripts/publish-github.sh --push [vX.Y.Z]` (senza `--push` mostra cosa partirebbe), mai con
+  `git push github`. Su un nuovo clone: `cp scripts/hooks/pre-push .git/hooks/`.
 - La PR `develop` -> `main` si apre solo con test verdi e conferma dopo prova manuale.
   Il merge lo fa il proprietario del repo.
 - Il repository pubblico è `genti/SSH-Happens` su GitHub (usa `gh`): tutto ciò che vi si invia è

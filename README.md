@@ -23,11 +23,13 @@ Tried on Linux. On Windows it has been **built once but not tried yet**; macOS h
 built**. RDP is tested only against an xrdp server, not a real Windows one. Details (in Italian):
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-![Split terminals](docs/screenshots/terminale.png)
+![Several SSH shells side by side](docs/screenshots/terminals.png)
 
-| Command palette | Generator | CSV import |
-|---|---|---|
-| ![Command palette](docs/screenshots/palette.png) | ![Generator](docs/screenshots/generatore.png) | ![CSV import](docs/screenshots/import-csv.png) |
+| Home page | Command palette |
+|---|---|
+| ![Home page with the details of a session](docs/screenshots/home.png) | ![Command palette](docs/screenshots/palette.png) |
+| **Password generator** | **CSV import** |
+| ![Password generator](docs/screenshots/generator.png) | ![CSV import preview](docs/screenshots/csv-import.png) |
 
 ## Features
 
@@ -169,8 +171,9 @@ host replies, the session opens. The clients must be installed (`openfortivpn`, 
 ## Backup and restore
 
 “Backup” (TUI: `B`) writes a full copy, secrets encrypted. To restore it, close the application
-and put it in place of `rsm.sqlite` (remove `rsm.sqlite-wal` and `rsm.sqlite-shm` too), or point
-`RSM_DB` at it. The master password is the one in use when the backup was made.
+and put it in place of `ssh-happens.sqlite`, or of `rsm.sqlite` if the database comes from Remote
+Sessions Manager (remove the matching `-wal` and `-shm` files too), or point `SSHH_DB` at it. The
+master password is the one in use when the backup was made.
 
 ## Security
 

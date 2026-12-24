@@ -687,7 +687,7 @@ impl Database {
             .into_iter()
             .filter(|f| include || *f != Field::Password)
             .collect();
-        let write_error = |_| Error::Io(std::io::Error::other("scrittura CSV fallita"));
+        let write_error = |_| Error::Io(std::io::Error::other("cannot write the CSV"));
         let mut out = csv::Writer::from_writer(writer);
         out.write_record(fields.iter().map(|f| f.header()))
             .map_err(write_error)?;

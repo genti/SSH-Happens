@@ -2,6 +2,7 @@
   import { focus } from "./lib/focus";
   import { open } from "@tauri-apps/plugin-dialog";
   import { call, failure, type ImportResult } from "./lib/api";
+  import { importSummary } from "./lib/labels";
   import { message, refresh, unlocking } from "./lib/store.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -43,7 +44,7 @@
       onclose();
       message(
         "Import",
-        `${done.created} new, ${done.updated} updated, ${done.skipped} skipped, ${done.errors.length} errors` +
+        importSummary(done) +
           done.errors.map(([line, text]) => `\nline ${line}: ${text}`).join(""),
       );
     } catch (e) {
@@ -94,10 +95,7 @@
           </tbody>
         </table>
       </div>
-      <p>
-        {result.created} nuove, {result.updated} aggiornate, {result.skipped} saltate,
-        {result.errors.length} errori
-      </p>
+      <p>{importSummary(result)}</p>
       {#each result.errors.slice(0, 50) as [line, text] (line + text)}
         <div class="error">line {line}: {text}</div>
       {/each}
