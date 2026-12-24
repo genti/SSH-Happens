@@ -8,7 +8,6 @@ SSH and RDP connection manager, with a desktop GUI (`ssh-happens`) and a TUI (`s
 ## Download
 
 Get the latest version from **[Releases](https://github.com/genti/SSH-Happens/releases)**.
-*No release has been published there yet: until the first one, build from source (below).*
 
 | System | File | Install |
 |---|---|---|
@@ -19,8 +18,8 @@ Get the latest version from **[Releases](https://github.com/genti/SSH-Happens/re
 
 The packages are **not signed**, hence the warnings on Windows and macOS.
 
-Tried on Linux. On Windows it has been **built once but not tried yet**; macOS has **never been
-built**. RDP is tested only against an xrdp server, not a real Windows one. Details (in Italian):
+Tried on Linux. The **Windows and macOS** packages are built by the CI but **have not been tried
+yet**. RDP is tested only against an xrdp server, not a real Windows one. Details (in Italian):
 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ![Several SSH shells side by side](docs/screenshots/terminals.png)

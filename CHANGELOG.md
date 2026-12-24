@@ -5,6 +5,8 @@ secondo numero, sole correzioni il terzo. Si rilascia con `./scripts/release.sh 
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-24
+
 ### Cambiato
 - I pacchetti e `--update` passano dalle Releases di GitHub.
 - L'app si chiama **SSH Happens**: pacchetto `ssh-happens`, comandi `ssh-happens` (GUI) e `sshh` (TUI). Il database che c'è già resta dov'è e continua a essere usato. `rsm --update` non vede il nuovo pacchetto: la prima volta va installato a mano, e sostituisce il vecchio.

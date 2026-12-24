@@ -1,6 +1,6 @@
 # Roadmap
 
-Ultimo aggiornamento: 2026-12-22
+Ultimo aggiornamento: 2026-12-24
 
 | Fase | Contenuto | Stato |
 |---|---|---|
@@ -60,8 +60,8 @@ Ultimo aggiornamento: 2026-12-22
 - Cartelle condivise: server diversi da OpenSSH, NAS, reti lente, computer con orologi molto
   diversi (decidono i conflitti), accesso con password o agent, la scelta «resta solo mio» e
   «Smetti di sincronizzare» dalla finestra, la conferma nella TUI.
-- Windows e macOS: mai compilati né eseguiti. Il codice solo-Windows non è stato controllato
-  per intero dal compilatore.
+- Windows e macOS: i pacchetti sono compilati dalla CI, ma l'applicazione non è mai stata
+  installata né eseguita.
 - RDP contro un Windows vero, né col client esterno né nel riquadro; fluidità del riquadro,
   effetto di mouse e rotella sul desktop remoto, tastiere non italiane o inglesi.
 - KeePass: nel navigatore keyfile, copia del nome utente, «Chiudi file», più file, database reali.
@@ -73,7 +73,7 @@ Ultimo aggiornamento: 2026-12-22
 - Import RDM con voci di credenziali condivise (provato solo su file costruiti nei test).
 - Trasferimento file: "Carica cartella" e "Interrompi" dai pulsanti della GUI, file molto grandi,
   server diversi da OpenSSH.
-- `.github/workflows/build.yml`: non ancora eseguito.
+- `--update` dalle Releases di GitHub: da provare con una release pubblicata.
 
 - Riquadri e broadcast: con sessioni RDP nella stessa scheda, molte shell (decine) insieme,
   menu della scheda (rinomina, duplica scheda), scorciatoie di zoom del testo.

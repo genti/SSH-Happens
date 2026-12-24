@@ -2,7 +2,7 @@
 
 **SSH Happens**: gestore di sessioni SSH e RDP, con GUI desktop (`sshh-gui`) e TUI
 (`sshh`) sugli stessi dati. Piattaforme: Linux, Windows e macOS.
-Finora compilato e provato **solo su Linux**.
+Finora provato **solo su Linux**; per Windows e macOS la CI compila i pacchetti, mai provati.
 
 Prima di iniziare leggi `docs/ROADMAP.md` (stato, cosa è provato e cosa no, limiti) e `docs/adr/`
 (decisioni). Si risponde in italiano; applicazione, documentazione, codice e identificatori sono in inglese
