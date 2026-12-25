@@ -116,6 +116,16 @@ impl Clipboard for SystemClipboard {
 #[derive(Debug, Default)]
 pub struct ClipboardCleaner {
     pending: Option<(Secret, Option<Instant>)>,
+    /// The last password copied without the web view seeing it: it is not read back.
+    guarded: Option<Secret>,
+}
+
+/// What "Paste" may hand to the web view.
+#[derive(Debug, PartialEq)]
+pub enum Readable {
+    Text(String),
+    /// The clipboard holds a password the application copied itself.
+    Guarded,
 }
 
 impl ClipboardCleaner {
@@ -131,6 +141,27 @@ impl ClipboardCleaner {
         let deadline = (!delay.is_zero()).then(|| now + delay);
         self.pending = Some((secret, deadline));
         Ok(())
+    }
+
+    /// Like [`copy`](Self::copy), for a secret that [`readable`](Self::readable) must refuse.
+    pub fn copy_guarded<C: Clipboard>(
+        &mut self,
+        clipboard: &mut C,
+        secret: Secret,
+        delay: Duration,
+        now: Instant,
+    ) -> Result<(), C::Error> {
+        self.guarded = Some(Secret::new(secret.expose()));
+        self.copy(clipboard, secret, delay, now)
+    }
+
+    /// The text on the clipboard, unless it is a guarded secret.
+    pub fn readable<C: Clipboard>(&self, clipboard: &mut C) -> Result<Readable, C::Error> {
+        let text = clipboard.get()?;
+        Ok(match &self.guarded {
+            Some(secret) if secret.expose() == text => Readable::Guarded,
+            _ => Readable::Text(text),
+        })
     }
 
     /// Call periodically. Returns `true` when it cleared the clipboard.
@@ -174,6 +205,29 @@ mod tests {
             self.0 = text.into();
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_guarded_secret_is_not_read_back() {
+        let (mut board, mut cleaner, now) = (
+            Fake(String::new()),
+            ClipboardCleaner::default(),
+            Instant::now(),
+        );
+        cleaner
+            .copy_guarded(&mut board, Secret::new("pw"), Duration::ZERO, now)
+            .unwrap();
+        assert_eq!(cleaner.readable(&mut board), Ok(Readable::Guarded));
+        // Still refused after copying something else and then the password again by hand.
+        cleaner
+            .copy(&mut board, Secret::new("user"), Duration::ZERO, now)
+            .unwrap();
+        assert_eq!(
+            cleaner.readable(&mut board),
+            Ok(Readable::Text("user".into()))
+        );
+        board.0 = "pw".into();
+        assert_eq!(cleaner.readable(&mut board), Ok(Readable::Guarded));
     }
 
     #[test]

@@ -22,10 +22,23 @@
   // The page asked for, and whether it is there to be moved around.
   let opened: Promise<unknown> | null = null;
   let ready = false;
+  let opening = false;
   // Id of the opening in progress, to be able to give it up.
   let attempt = 0;
 
   export async function reconnect() {
+    // Asked again while still opening, there would be two pages and two tunnels for one pane.
+    if (opening) return;
+    opening = true;
+    try {
+      await again();
+    } finally {
+      // With the page gone, the next frame opens it and takes the flag again.
+      opening = false;
+    }
+  }
+
+  async function again() {
     error = "";
     onstatus("connecting");
     if (ready) {
@@ -85,8 +98,9 @@
     const follow = () => {
       const rect: Rect | null = placement(area.getBoundingClientRect(), shown);
       const now = JSON.stringify(rect);
-      if (!opened && rect) {
+      if (!opened && !opening && rect) {
         last = now;
+        opening = true;
         opened = Promise.all(listening)
           .then(() => {
             attempt = Math.floor(Math.random() * 2 ** 48);
@@ -96,7 +110,8 @@
             ready = done;
             // The pane may have moved while the user was being asked.
             last = "";
-          });
+          })
+          .finally(() => (opening = false));
       } else if (ready && now !== last) {
         last = now;
         void call("web_place", { key: paneKey, rect }).catch(failed);

@@ -300,14 +300,14 @@ async fn socks(port: u16, host: &str, to: u16) -> (u8, TcpStream) {
 async fn a_web_page_is_reached_through_a_host_and_nothing_else_is() {
     let db = database();
     let bastion = password_session(&db, "bastion", "test-password", None);
-    let mut page = SessionData::new("router", Protocol::Web, "https://inner/admin");
+    let mut page = SessionData::new("router", Protocol::Web, "http://inner:22/admin");
     page.port = 0;
     page.jump_id = Some(bastion);
     let page = lock(&db).create_session(&page).unwrap();
     let ui: Arc<dyn Ui> = TestUi::new(true, None);
 
     let plan = Plan::through(&lock(&db), page, &[]).unwrap().unwrap();
-    let tunnel = Tunnel::open(plan, "inner", &db, &ui).await.unwrap();
+    let tunnel = Tunnel::open(plan, "inner", 22, &db, &ui).await.unwrap();
     assert_eq!(
         tunnel.trust_name("inner"),
         format!("inner via 127.0.0.1:{}", port())
@@ -319,6 +319,10 @@ async fn a_web_page_is_reached_through_a_host_and_nothing_else_is() {
     // Whoever finds the local port gets this page and not the rest of the far network.
     let (status, _) = socks(tunnel.port(), "localhost", 22).await;
     assert_ne!(status, 0);
+    let (status, _) = socks(tunnel.port(), "inner", 2222).await;
+    assert_ne!(status, 0, "another port of the same host");
+    assert!(tunnel.leads_to("INNER", 22));
+    assert!(!tunnel.leads_to("inner", 80));
 
     let local = tunnel.port();
     tunnel.close().await;

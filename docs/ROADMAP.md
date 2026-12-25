@@ -1,6 +1,6 @@
 # Roadmap
 
-Ultimo aggiornamento: 2026-12-24
+Ultimo aggiornamento: 2026-12-25
 
 | Fase | Contenuto | Stato |
 |---|---|---|

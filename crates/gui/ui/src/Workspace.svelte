@@ -264,7 +264,11 @@
               {dark}
               fontSize={app.fontSize}
               actions={[
-                { label: "File transfer (SFTP)…", run: () => session && openFiles(session) },
+                {
+                  label: "File transfer (SFTP)…",
+                  disabled: session?.protocol !== "ssh" || session.id < 0,
+                  run: () => session && openFiles(session),
+                },
                 "separator",
                 { label: "Split right", keys: "Ctrl+Shift+D", run: () => split("columns") },
                 { label: "Split down", keys: "Ctrl+Shift+E", run: () => split("rows") },

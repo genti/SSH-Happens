@@ -55,7 +55,11 @@
       disabled: !selection,
       run: () => navigator.clipboard.writeText(selection),
     },
-    { label: "Paste", keys: "Ctrl+Shift+V", run: () => call<string | null>("clipboard_text").then(paste) },
+    {
+      label: "Paste",
+      keys: "Ctrl+Shift+V",
+      run: () => call<string | null>("clipboard_text").then(paste, (e: unknown) => say(String(e))),
+    },
     "separator",
     { label: "Search…", keys: "Ctrl+Shift+S", run: search },
     ...actions,
@@ -105,11 +109,12 @@
     if (seconds === null) return false;
     tries++;
     say(`Reconnecting in ${seconds} s… (Enter: now, Esc: stop)`);
-    retry = window.setTimeout(connect, seconds * 1000);
+    retry = window.setTimeout(() => void connect(true), seconds * 1000);
     return true;
   }
 
-  async function connect() {
+  /** `unattended` for the tries made by itself, which must not put questions on screen. */
+  async function connect(unattended = false): Promise<void> {
     clearTimeout(retry);
     retry = undefined;
     if (!terminal) return;
@@ -158,6 +163,7 @@
         cols: terminal.cols,
         rows: terminal.rows,
         output,
+        unattended,
       });
       if (mine !== attempt) await call("disconnect", { id });
       else {
@@ -171,8 +177,7 @@
       if (mine !== attempt) return;
       const f = failure(error);
       // Trying by itself, nothing is asked of a user who may be away.
-      const alone = tries > 0;
-      if (!alone) {
+      if (!unattended) {
         if (f.kind === "locked" && (await unlock())) return connect();
         if (f.kind === "review" && (await reviewed(f.session!, f.message))) return connect();
         if (f.kind === "keepass" && (await openKeepass(f.path!, f.keyfile))) return connect();
@@ -183,7 +188,7 @@
       onstatus("closed");
       if (tries && worthRetrying(f.kind) && retryLater()) return;
       stopRetrying();
-      say("Press Enter to try again.");
+      say(unattended && f.kind === "cancelled" ? "It needs a password: press Enter." : "Press Enter to try again.");
     }
   }
 

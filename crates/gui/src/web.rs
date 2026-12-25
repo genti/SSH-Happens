@@ -96,18 +96,20 @@ pub async fn web_open(app: AppHandle, key: u64, attempt: u64, session_id: Id, re
         let jump = state.db().session(session_id)?.data.jump_id;
         let host = url.host_str().ok_or_else(|| failed("no host"))?.to_owned();
         let server = host.clone();
-        let (_, tunnel) =
-            connections::asking(
-                &app,
-                &state,
-                plan,
-                attempt,
-                (0, 0),
-                |plan, context| async move {
-                    Tunnel::open(plan, &server, &context.db, &context.ui).await
-                },
-            )
-            .await?;
+        let port = url
+            .port_or_known_default()
+            .ok_or_else(|| failed("no port"))?;
+        let (_, tunnel) = connections::asking(
+            &app,
+            &state,
+            plan,
+            attempt,
+            (0, 0),
+            |plan, context| async move {
+                Tunnel::open(plan, &server, port, &context.db, &context.ui).await
+            },
+        )
+        .await?;
         proxy = Some(
             format!("socks5://127.0.0.1:{}", tunnel.port())
                 .parse::<Url>()
@@ -177,7 +179,14 @@ pub fn web_reload(
     let url = address(&state, session_id)?;
     let jump = state.db().session(session_id)?.data.jump_id;
     let same_way = match guard(&app.state::<Pages>().tunnels).get(&key) {
-        Some((through, tunnel)) => jump == Some(*through) && tunnel.alive(),
+        Some((through, tunnel)) => {
+            jump == Some(*through)
+                && tunnel.alive()
+                && url
+                    .host_str()
+                    .zip(url.port_or_known_default())
+                    .is_some_and(|(host, port)| tunnel.leads_to(host, port))
+        }
         None => jump.is_none(),
     };
     match webview(&app, key) {

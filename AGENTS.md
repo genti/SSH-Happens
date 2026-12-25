@@ -43,6 +43,8 @@ scelto in File › Database). I segreti sono cifrati, il resto no (ADR 0002).
 Rust stable (minima dichiarata 1.94), Node 26. La CI è `.github/workflows/build.yml` (GitHub Actions).
 
 Skill del progetto in `.claude/skills/`: `verifica`, `prova-gui`, `prova-server`, `rilascio`.
+Agenti in `.claude/agents/`, da avviare solo su richiesta del proprietario: `revisore` (rilegge un
+diff, sola lettura) e `collaudatore` (compila e prova, solo quando dice di compilare).
 
 ## Qualità
 
@@ -103,7 +105,11 @@ Le strade sono due (skill `rilascio`), entrambe solo **con la conferma del propr
 
 - **registro privato** (quella di tutti i giorni): compilazione locale con `package.sh`, poi
   `publish.sh`; restano l'ultima versione e le 2 precedenti;
-- **Releases di GitHub**: quando chiede di inviare là, compila la CI e crea una release in bozza.
+- **Releases di GitHub**: quando chiede di inviare là, compila la CI e, se tutto riesce, pubblica
+  subito la release come ultima: inviare il tag è la conferma, non c'è bozza né passo successivo.
+
+Prima di **ogni** invio a GitHub: `revisore` sulle modifiche, correzioni di ciò che trova, prove,
+e solo alla fine l'invio, **chiedendo sempre conferma** al proprietario.
 
 Indirizzo e token del registro privato stanno in `~/.config/rsm/registry.env`, fuori dal
 repository: non vanno scritti in nessun file tracciato.

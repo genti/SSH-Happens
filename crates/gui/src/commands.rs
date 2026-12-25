@@ -155,9 +155,15 @@ impl State {
     }
 
     /// The text of the clipboard, for "Paste" in the menu of a terminal.
-    pub fn clipboard_text(&self) -> Option<String> {
-        use sshh_core::clipboard::Clipboard;
-        guard(&self.clipboard).0.get().ok()
+    pub fn clipboard_text(&self) -> Result<Option<String>, String> {
+        use sshh_core::clipboard::Readable;
+        let (board, cleaner) = &mut *guard(&self.clipboard);
+        match cleaner.readable(board) {
+            Ok(Readable::Text(text)) => Ok(Some(text)),
+            Ok(Readable::Guarded) => Err("a saved password: paste it with Ctrl+Shift+V".into()),
+            // An empty clipboard, or one that holds no text.
+            Err(_) => Ok(None),
+        }
     }
 
     pub fn selection(&self) -> Option<String> {
@@ -208,16 +214,29 @@ impl State {
         let _ = cleaner.flush(board);
     }
 
+    /// For a password the web view has not seen, and must not get back through "Paste".
+    fn copy_guarded(&self, secret: Secret) -> Reply<u64> {
+        self.put(secret, true)
+    }
+
     fn copy(&self, secret: Secret) -> Reply<u64> {
+        self.put(secret, false)
+    }
+
+    fn put(&self, secret: Secret, guarded: bool) -> Reply<u64> {
         let delay = self.db().settings()?.clipboard_clear_secs;
         let (board, cleaner) = &mut *guard(&self.clipboard);
-        cleaner
-            .copy(board, secret, Duration::from_secs(delay), Instant::now())
-            .map_err(|e| Failure {
-                kind: "error",
-                message: format!("clipboard not available: {e}"),
-                ..Default::default()
-            })?;
+        let (after, now) = (Duration::from_secs(delay), Instant::now());
+        if guarded {
+            cleaner.copy_guarded(board, secret, after, now)
+        } else {
+            cleaner.copy(board, secret, after, now)
+        }
+        .map_err(|e| Failure {
+            kind: "error",
+            message: format!("clipboard not available: {e}"),
+            ..Default::default()
+        })?;
         Ok(delay)
     }
 }
@@ -270,14 +289,13 @@ pub struct Newer {
 
 /// The later version published, if any.
 #[tauri::command(async)]
-pub fn newer_version() -> Option<Newer> {
+pub fn newer_version() -> Result<Option<Newer>, String> {
     use sshh_protocols::update;
-    // Offline, or GitHub unreachable: there is simply nothing to announce.
-    let version = update::newer(env!("CARGO_PKG_VERSION")).ok().flatten()?;
-    Some(Newer {
+    let version = update::newer(env!("CARGO_PKG_VERSION")).map_err(|e| e.to_string())?;
+    Ok(version.map(|version| Newer {
         version,
         installs: update::way() != update::Way::ByHand,
-    })
+    }))
 }
 
 /// Only after the user said yes. Closes the application when an installer takes over.
@@ -814,7 +832,7 @@ pub fn copy_password(state: Managed<'_, State>, session_id: Id) -> Reply<u64> {
         message: "no saved password".into(),
         ..Default::default()
     })?;
-    state.copy(secret)
+    state.copy_guarded(secret)
 }
 
 #[tauri::command(async)]
@@ -824,7 +842,7 @@ pub fn select_text(state: Managed<'_, State>, text: String) {
 
 /// Only when the user chooses "Paste".
 #[tauri::command(async)]
-pub fn clipboard_text(state: Managed<'_, State>) -> Option<String> {
+pub fn clipboard_text(state: Managed<'_, State>) -> Result<Option<String>, String> {
     state.clipboard_text()
 }
 
@@ -1015,7 +1033,11 @@ pub fn keepass_copy(
             Secret::new(&entry.username)
         }
     };
-    state.copy(value)
+    if password {
+        state.copy_guarded(value)
+    } else {
+        state.copy(value)
+    }
 }
 
 #[derive(Serialize, Deserialize)]

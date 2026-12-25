@@ -101,7 +101,7 @@ export const topics: Topic[] = [
       "There is no automatic login: the two buttons on the pane copy the saved user name and password, to paste in the page (Ctrl+V or right-click).",
       "Cookies and logins are forgotten when the pane closes. The page cannot reach the application.",
       "While a menu or dialog is open the page is hidden. With the keyboard inside the page, the application's shortcuts do not work.",
-      "“Open through” loads the page as an SSH session sees it, for a router or panel of a far network (Linux). Only the server of that address is reached that way: a page that takes files from elsewhere shows without them. While the pane is open, other programs on this computer can reach that server too.",
+      "“Open through” loads the page as an SSH session sees it, for a router or panel of a far network (Linux). Only the server of that address is reached that way: a page that takes files from elsewhere shows without them. While the pane is open, other programs on this computer can reach that same port too (80 and 443 go together).",
     ],
   },
   {

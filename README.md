@@ -65,7 +65,7 @@ On Linux you need stable Rust (rustup), Node 26 and:
 
 The `.deb` installs `ssh-happens` (GUI) and `sshh` (TUI), and `sshh --update` (or
 `ssh-happens --update`) installs the latest published version, asking for the `sudo` password. The GUI also looks
-for one at startup and offers to install it (Help › Check at startup turns this off). `target/release/bundle/appimage/` holds the AppImage
+for one at startup and offers to install it (Tools › Settings turns this off). `target/release/bundle/appimage/` holds the AppImage
 (GUI only). TUI only: `cargo build --release -p sshh-tui`.
 
 ## Usage
@@ -152,7 +152,7 @@ With “Open through” the page is loaded as an SSH session sees it (router or 
 network, Linux only). Tried on Linux only. In the TUI web sessions can be edited but not opened.
 
 **Several sessions at once**: Ctrl+click or Shift+click in the list (Ctrl+Space and Shift+arrows
-from the keyboard), then right-click › “Edit N sessions…”; on a folder, “Edit all its sessions…”.
+from the keyboard), then right-click › “Edit N sessions…”; on a folder, “All hosts” › “Edit all…”.
 Only what you fill in changes.
 
 **RDP**: on Linux “Connect” draws the desktop inside the app, with screen, mouse, keyboard and

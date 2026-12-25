@@ -35,12 +35,12 @@ fn is_loopback(host: &str) -> bool {
 }
 
 /// Accepts connections on `listener` and carries them to `destination` (SOCKS if `None`,
-/// limited to the host `only` when given).
+/// limited to the host and ports of `only` when given).
 pub(crate) async fn serve(
     listener: TcpListener,
     handle: Arc<Handle<Client>>,
     destination: Option<(String, u16)>,
-    only: Option<String>,
+    only: Option<(String, Vec<u16>)>,
 ) {
     let mut connections = JoinSet::new();
     while let Ok((mut socket, origin)) = listener.accept().await {
@@ -53,7 +53,9 @@ pub(crate) async fn serve(
                 Some(d) => d,
                 None => match socks_request(&mut socket).await {
                     Ok((host, port)) => {
-                        if only.is_some_and(|only| !only.eq_ignore_ascii_case(&host)) {
+                        if only.is_some_and(|(only, ports)| {
+                            !only.eq_ignore_ascii_case(&host) || !ports.contains(&port)
+                        }) {
                             // "Not allowed by ruleset".
                             let _ = socket.write_all(&[5, 2, 0, 1, 0, 0, 0, 0, 0, 0]).await;
                             return;

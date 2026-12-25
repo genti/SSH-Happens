@@ -6,11 +6,7 @@ of a version is also the text of its GitHub release.
 
 ## Unreleased
 
-## 0.19.0 - 2026-12-25
-
-### Changed
-- Menus reorganised: Host acts on what is selected in the list, Session on the open pane (Broadcast is inside it); shorter right-click menus with the rare entries under Advanced; “Telnet” is now “Check ports” and “Available” is “Check reachability”.
-- One Settings window (Ctrl+,) for theme, reconnection, update check, auto-lock and clipboard.
+## 0.19.1 - 2026-12-25
 
 ### Added
 - The home page lists the latest vulnerabilities used in attacks (CISA catalogue), each opening its page in the browser. The list is downloaded and read locally; Settings turns it off.
@@ -20,6 +16,14 @@ of a version is also the text of its GitHub release.
 - Health of a folder of hosts (Linux servers): system, uptime, load, memory, disk and pending updates in one table, from “All hosts” in the menu of the folder.
 - Search in a terminal, through its whole scrollback: Ctrl+Shift+S or the lens on the pane.
 - At startup the application looks on GitHub for a newer version and offers it beside the version number. On Windows, and on Linux when installed from the `.deb`, it downloads it, checks its SHA256 and installs it after a yes; elsewhere it opens the download page. Settings turns the look off.
+
+### Changed
+- Menus reorganised: Host acts on what is selected in the list, Session on the open pane (Broadcast is inside it); shorter right-click menus with the rare entries under Advanced; “Telnet” is now “Check ports” and “Available” is “Check reachability”.
+- One Settings window (Ctrl+,) for theme, reconnection, update check, auto-lock and clipboard.
+
+### Security
+- A web page opened through SSH lets this computer reach only the port of its address (80 and 443 together), not every port of that host.
+- “Paste” in the menu of a terminal does not read back a password the application copied; Ctrl+Shift+V still pastes it.
 
 ## 0.18.0 - 2026-12-24
 

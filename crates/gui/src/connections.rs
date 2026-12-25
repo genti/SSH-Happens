@@ -252,6 +252,8 @@ pub async fn connect(
     cols: u16,
     rows: u16,
     output: Channel<InvokeResponseBody>,
+    // A retry nobody is watching: what would be asked is refused instead.
+    unattended: bool,
 ) -> Reply<u64> {
     let (id, connection) = opening(
         &app,
@@ -260,7 +262,12 @@ pub async fn connect(
         quick,
         attempt,
         (cols, rows),
-        |plan, context| connector(plan.protocol).connect(plan, context),
+        |plan, mut context| {
+            if unattended {
+                context.ui = Arc::new(crate::sync::Quiet);
+            }
+            connector(plan.protocol).connect(plan, context)
+        },
     )
     .await?;
     keep(&state, id, connection, output);

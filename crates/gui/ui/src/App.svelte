@@ -66,7 +66,13 @@
   let installing = $state(false);
 
   async function lookForUpdate(asked: boolean) {
-    update = (await call<typeof update>("newer_version")) ?? null;
+    try {
+      update = (await call<typeof update>("newer_version")) ?? null;
+    } catch {
+      // Offline at startup is not worth a message.
+      if (asked) app.status = "Could not check for updates";
+      return;
+    }
     // At startup the button says enough; asked for, the answer is put in words.
     if (asked) app.status = update ? `Version ${update.version} is available` : "No newer version found";
   }
